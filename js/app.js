@@ -1444,8 +1444,9 @@
     const norm = (s) => s.toLowerCase().replace(/\s+/g, " ").trim();
     const check = () => {
       if (checked) { next(); return; }
-      checked = true;
       const val = norm(input.value);
+      if (!val) { input.focus(); return; } // chưa gõ gì thì không chấm (tránh lỡ tay Enter bị tính sai)
+      checked = true;
       const ok = val === norm(answer) || val === norm(w.term);
       const fb = $("#cz-fb");
       fb.classList.remove("hidden");
@@ -1457,11 +1458,14 @@
       if (ok) speak(w.term, w.audio);
       $("#cz-next-row").classList.remove("hidden");
       $("#cz-check").disabled = true;
+      // Đưa con trỏ về lại ô gõ (kể cả khi bấm nút Kiểm tra bằng chuột) → Enter lần nữa là sang câu tiếp
+      input.readOnly = true;
+      input.focus();
     };
     const next = () => { reviewIdx++; drawReview(); };
     $("#cz-check").onclick = check;
     $("#cz-next").onclick = next;
-    input.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); check(); } };
+    input.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); check(); } };
   }
 
   // ---------------------------------------------------------

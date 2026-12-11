@@ -236,7 +236,9 @@
         const val = norm(input.value);
         if (!val) return;
         ses.answered = true;
-        input.disabled = true; $("#ln-check").disabled = true;
+        // readOnly (không dùng disabled) để con trỏ vẫn nằm trong ô gõ → bấm Enter lần nữa là sang câu tiếp
+        input.readOnly = true; $("#ln-check").disabled = true;
+        input.focus();
         const targets = [norm(task.answer), norm(t.term)];
         const exact = targets.includes(val);
         const typo = !exact && val.length >= 4 && targets.some((x) => x.length >= 5 && editDistance(val, x) <= 1);
@@ -252,7 +254,8 @@
         }
       };
       $("#ln-check").onclick = check;
-      input.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); check(); } };
+      // stopPropagation: chặn phím Enter "lan" ra phím tắt chung bên dưới, nếu không 1 lần Enter vừa kiểm tra vừa nhảy câu
+      input.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); check(); } };
     }
   }
 
