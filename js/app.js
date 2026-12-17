@@ -71,20 +71,21 @@
   const wordCount = (a) => a.paragraphs.join(" ").split(/\s+/).filter(Boolean).length;
 
   const ICONS = {
-    today: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
-    read: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h13v14a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v10a2 2 0 0 1-2 2"/><path d="M8 9h5M8 13h5M8 17h3"/></svg>',
-    glossary: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-5 4 4 8-9"/><path d="M15 7h5v5"/></svg>',
-    words: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',
+    today: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="2.2" fill="currentColor" fill-opacity=".14"/><rect x="3.5" y="13.5" width="7.5" height="7" rx="2.2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2.2"/><path d="M17 3.2l1.05 2.75 2.75 1.05-2.75 1.05L17 10.8l-1.05-2.75-2.75-1.05 2.75-1.05z" fill="currentColor" stroke="none"/></svg>',
+    read: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6.5A2.5 2.5 0 0 1 6 4h4a2.5 2.5 0 0 1 2 1v14.5a2 2 0 0 0-2-1H6a2.5 2.5 0 0 1-2.5-2.5z" fill="currentColor" fill-opacity=".14"/><path d="M20.5 6.5A2.5 2.5 0 0 0 18 4h-4a2.5 2.5 0 0 0-2 1v14.5a2 2 0 0 1 2-1h4a2.5 2.5 0 0 0 2.5-2.5z"/></svg>',
+    glossary: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="13" height="14" rx="2.8" fill="currentColor" fill-opacity=".14"/><path d="M8 3.5h10A2.5 2.5 0 0 1 20.5 6v10"/><path d="M7.8 11.5h5.4M7.8 15h3.4"/><path d="M18.5 2.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" fill="currentColor" stroke="none"/></svg>',
+    words: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h12a1.5 1.5 0 0 1 1.5 1.5v15.5l-7.5-4.5-7.5 4.5V5A1.5 1.5 0 0 1 6 3.5z" fill="currentColor" fill-opacity=".14"/></svg>',
     review: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-13.7 5.6L4 15"/><path d="M4 20v-5h5"/></svg>',
-    quiz: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>',
-    speak: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
+    quiz: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5" fill="currentColor" fill-opacity=".13"/><path d="M12.8 7.2L9.2 12.5h4l-.9 4.3 4.2-5.5h-4z" fill="currentColor" stroke="currentColor" stroke-width="1.2"/></svg>',
+    speak: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" fill-opacity=".14"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
     close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
     plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
     check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>',
     back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>',
     trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
-    listen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg>',
-    edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>'
+    listen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13.5" width="4" height="6.5" rx="2" fill="currentColor" fill-opacity=".16"/><rect x="17" y="13.5" width="4" height="6.5" rx="2" fill="currentColor" fill-opacity=".16"/><path d="M10 14.5v3M12 13v6M14 14.5v3"/></svg>',
+    edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
+    ai: '<svg viewBox="0 0 24 24" fill="none"><path d="M10.5 3.5l1.6 4.4 4.4 1.6-4.4 1.6-1.6 4.4-1.6-4.4-4.4-1.6 4.4-1.6z" fill="currentColor"/><path d="M18.5 13.5l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9z" fill="currentColor" opacity=".72"/></svg>'
   };
 
   // Menu chính chỉ còn 5 mục. Mỗi mục có "tab con" (SUBNAV) hiện ngay dưới thanh trên cùng.
@@ -451,6 +452,162 @@
   }
 
   // ---------------------------------------------------------
+  // 5b. Chế độ Sáng / Tối, biểu tượng AI & Pháo giấy ăn mừng
+  // ---------------------------------------------------------
+  const THEME_KEY = "wordstreet_theme_v1";
+  const SUN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.2M12 19.8V22M4.93 4.93l1.56 1.56M17.51 17.51l1.56 1.56M2 12h2.2M19.8 12H22M4.93 19.07l1.56-1.56M17.51 6.49l1.56-1.56"/></svg>';
+  const MOON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+  const AI_ORB_SVG = '<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><defs><linearGradient id="ai-orb-g" x1="2" y1="2" x2="30" y2="30" gradientUnits="userSpaceOnUse"><stop stop-color="#E58564"/><stop offset="1" stop-color="#C96442"/></linearGradient></defs><circle cx="16" cy="16" r="13" fill="url(#ai-orb-g)" fill-opacity=".14" stroke="currentColor" stroke-opacity=".28" stroke-width="1.4"/><path d="M14.2 7l2.1 5.7 5.7 2.1-5.7 2.1-2.1 5.7-2.1-5.7-5.7-2.1 5.7-2.1z" fill="currentColor"/><path d="M23.2 18.2l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z" fill="currentColor" opacity=".75"/></svg>';
+
+  function currentTheme() {
+    return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+  }
+  function applyTheme(mode, silent) {
+    const isDark = mode === "dark";
+    if (isDark) document.documentElement.setAttribute("data-theme", "dark");
+    else document.documentElement.removeAttribute("data-theme");
+    try { localStorage.setItem(THEME_KEY, isDark ? "dark" : "light"); } catch (e) { /* bỏ qua */ }
+    const meta = document.getElementById("meta-theme-color");
+    if (meta) meta.setAttribute("content", isDark ? "#191918" : "#FAF8F5");
+    const btn = document.getElementById("theme-toggle");
+    if (btn) {
+      btn.innerHTML = isDark ? SUN_SVG : MOON_SVG;
+      const tip = isDark ? "Chuyển sang nền Sáng (Giấy ấm)" : "Chuyển sang nền Tối (Học ban đêm)";
+      btn.title = tip;
+      btn.setAttribute("aria-label", tip);
+    }
+    if (!silent) toast(isDark ? "🌙 Giao diện Tối · Xám than ban đêm" : "☀️ Giao diện Sáng · Giấy ấm dịu mắt");
+  }
+
+  // Hiệu ứng quét sáng AI Shimmer khi đang dịch / tra từ
+  function aiThinking(label, skelLines) {
+    return `<div class="ai-thinking"><span class="ai-thinking-row"><span class="ai-spark">✦</span><span class="ai-shimmer-text">${esc(label)}</span></span>${skelLines ? '<span class="ai-skel"></span>' + (skelLines > 1 ? '<span class="ai-skel short"></span>' : "") : ""}</div>`;
+  }
+
+  // Hiệu ứng chữ chạy từng nhịp kiểu trợ lý AI (giữ nguyên thẻ <b> không bị vỡ giữa chừng)
+  let streamToken = 0;
+  function streamHtml(el, html) {
+    if (!el) return;
+    const myToken = ++streamToken;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      el.innerHTML = html;
+      return;
+    }
+    const tmp = document.createElement("div");
+    tmp.innerHTML = html;
+    const segs = [];
+    tmp.childNodes.forEach((n) => {
+      const text = n.textContent || "";
+      if (!text) return;
+      const tag = n.nodeType === 1 ? n.tagName.toLowerCase() : null;
+      text.split(/(\s+)/).filter(Boolean).forEach((tok) => segs.push({ tag, tok }));
+    });
+    el.innerHTML = '<span class="ai-stream-body"></span><span class="ai-caret" aria-hidden="true"></span>';
+    const body = el.querySelector(".ai-stream-body");
+    let i = 0, curTag = null, curNode = null;
+    const step = () => {
+      if (myToken !== streamToken || !document.body.contains(el)) return;
+      let words = 0;
+      while (i < segs.length && words < 2) {
+        const s = segs[i++];
+        if (s.tag !== curTag) {
+          curTag = s.tag;
+          curNode = curTag ? document.createElement(curTag) : null;
+          if (curNode) body.appendChild(curNode);
+        }
+        (curNode || body).appendChild(document.createTextNode(s.tok));
+        if (!/^\s+$/.test(s.tok)) words++;
+      }
+      if (i < segs.length) setTimeout(step, 34);
+      else {
+        const caret = el.querySelector(".ai-caret");
+        if (caret) setTimeout(() => caret.remove(), 380);
+      }
+    };
+    step();
+  }
+
+  function confetti(originEl) {
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let cx = window.innerWidth / 2, cy = window.innerHeight * 0.35;
+    if (originEl && originEl.getBoundingClientRect) {
+      const r = originEl.getBoundingClientRect();
+      if (r.width || r.height) { cx = r.left + r.width / 2; cy = r.top + r.height / 2; }
+    }
+    const colors = ["#C96442", "#E8956F", "#F59E0B", "#2F855A", "#6366F1"];
+    for (let i = 0; i < 20; i++) {
+      const p = document.createElement("span");
+      p.className = "ws-confetti";
+      const angle = (Math.PI * 2 * i) / 20 + (Math.random() - 0.5) * 0.45;
+      const dist = 46 + Math.random() * 82;
+      p.style.left = cx + "px";
+      p.style.top = cy + "px";
+      p.style.background = colors[i % colors.length];
+      p.style.setProperty("--dx", Math.cos(angle) * dist + "px");
+      p.style.setProperty("--dy", Math.sin(angle) * dist - 26 + "px");
+      p.style.setProperty("--rot", (Math.random() * 520 - 260) + "deg");
+      document.body.appendChild(p);
+      setTimeout(() => p.remove(), 960);
+    }
+  }
+
+  // Hiệu ứng phản hồi Đúng (Combo pop) / Sai (lắc nhẹ) dùng chung cho học từ & luyện đề
+  let comboCount = 0;
+  function answerFx(el, ok) {
+    if (!el) return;
+    const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (ok) {
+      comboCount++;
+      if (!reduced) {
+        el.classList.remove("fx-pop"); void el.offsetWidth; el.classList.add("fx-pop");
+        if (comboCount >= 2) {
+          const r = el.getBoundingClientRect();
+          const b = document.createElement("span");
+          b.className = "combo-float";
+          b.textContent = comboCount === 2 ? "✦ Chuẩn x2" : comboCount < 5 ? `🔥 Combo x${comboCount}!` : `⚡ Xuất sắc x${comboCount}!`;
+          b.style.left = (r.left + r.width / 2) + "px";
+          b.style.top = Math.max(18, r.top - 4) + "px";
+          document.body.appendChild(b);
+          setTimeout(() => b.remove(), 940);
+          if (comboCount % 5 === 0) confetti(el);
+        }
+      }
+    } else {
+      comboCount = 0;
+      if (!reduced) {
+        const box = el.closest(".card, .q") || el;
+        box.classList.remove("fx-shake"); void box.offsetWidth; box.classList.add("fx-shake");
+        setTimeout(() => box.classList.remove("fx-shake"), 380);
+      }
+    }
+  }
+
+  // Hiệu ứng các thẻ trượt nhẹ lên nối tiếp nhau khi mở trang
+  function applyStagger() {
+    const items = $$("#view .today-head, #view .plan-row, #view .grid > .card, #view .mk-row").slice(0, 12);
+    items.forEach((el, i) => {
+      el.style.setProperty("--d", Math.min(i, 8) * 36 + "ms");
+      el.classList.add("stagger-in");
+    });
+  }
+
+  // Ánh sáng ấm đi theo con trỏ chuột (Cursor Spotlight, điều tiết qua rAF để siêu mượt)
+  let spotRaf = 0, lastSpotEl = null, spotX = 0, spotY = 0;
+  document.addEventListener("pointermove", (e) => {
+    if (e.pointerType === "touch") return;
+    const card = e.target.closest && e.target.closest(".card:not(.reader), .plan-row");
+    if (!card) return;
+    lastSpotEl = card; spotX = e.clientX; spotY = e.clientY;
+    if (spotRaf) return;
+    spotRaf = requestAnimationFrame(() => {
+      spotRaf = 0;
+      if (!lastSpotEl) return;
+      const r = lastSpotEl.getBoundingClientRect();
+      lastSpotEl.style.setProperty("--mx", (spotX - r.left) + "px");
+      lastSpotEl.style.setProperty("--my", (spotY - r.top) + "px");
+    });
+  }, { passive: true });
+  // ---------------------------------------------------------
   // 5. Thông báo, banner, huy hiệu
   // ---------------------------------------------------------
   let toastTimer;
@@ -534,6 +691,7 @@
         } else renderToday();
     }
     renderBanner();
+    applyStagger();
     window.scrollTo(0, 0);
   }
 
@@ -589,11 +747,39 @@
       </a>`;
     }).join("");
 
+    const tipMsg = !left
+      ? "Hoàn thành trọn vẹn mục tiêu hôm nay rồi! Nghỉ mắt hoặc bấm “Làm thêm” nếu còn hứng nhé ✨"
+      : tooMany
+      ? `Đang có <b>${due} thẻ</b> đến hạn — ưu tiên ôn bớt thẻ cũ trước để nhớ từ bền hơn nhé.`
+      : due > 0
+      ? `Gợi ý hôm nay: ôn nhanh <b>${due} thẻ đến hạn</b> trước, rồi đi lần lượt các mục bên dưới.`
+      : wrongOpen >= 5
+      ? `Thẻ ôn đã sạch! Bạn có <b>${wrongOpen} câu</b> trong Sổ câu sai — sửa lại giúp lên điểm nhanh nhất.`
+      : `Hôm nay còn <b>${left} mục tiêu</b> nhẹ nhàng. Cứ đi từng bước từ trên xuống là vừa đẹp.`;
+
     $("#view").innerHTML = `
-      <section class="today-head">
-        <p class="dateline"><span>${esc(dateline.charAt(0).toUpperCase() + dateline.slice(1))}</span>${streak ? `<span class="streak-pill">${streak} ngày liên tiếp</span>` : ""}</p>
-        <h1>${hello}.</h1>
-        <p class="lede">${left ? `Hôm nay còn <b>${left} việc</b>. Làm lần lượt từ trên xuống là được.` : "Xong hết kế hoạch hôm nay rồi. Muốn học thêm thì cứ bấm “Làm thêm”."}</p>
+      <section class="today-head ai-aura">
+        <div class="today-hero">
+          <div class="ai-emblem" aria-hidden="true">${AI_ORB_SVG}</div>
+          <div class="today-greeting">
+            <p class="dateline"><span>${esc(dateline.charAt(0).toUpperCase() + dateline.slice(1))}</span>${streak ? `<span class="streak-pill">🔥 ${streak} ngày liên tiếp</span>` : ""}</p>
+            <h1>${hello}.</h1>
+            <p class="lede" id="ai-coach-msg"></p>
+          </div>
+        </div>
+
+        <div class="ai-cmd">
+          <form class="ai-cmd-form" id="today-ai-form" autocomplete="off">
+            <span class="ai-cmd-ico" aria-hidden="true">${ICONS.ai}</span>
+            <input class="ai-cmd-in" id="today-ai-in" placeholder="Hỏi AI ngữ pháp TOEIC, phân biệt từ vựng, hoặc nhờ đặt câu ví dụ…" />
+            <button class="btn btn-primary btn-sm" type="submit">Hỏi AI</button>
+          </form>
+          <div class="ai-quick-row">
+            <button type="button" class="ai-qchip" data-ai-act="mistakes">${ICONS.ai} Phân tích lỗi sai của tôi${wrongOpen ? ` (${wrongOpen})` : ""}</button>
+            <button type="button" class="ai-qchip" data-ai-act="due">${ICONS.ai} Mẹo nhớ nhanh từ đang chờ ôn${due ? ` (${Math.min(3, due)} từ)` : ""}</button>
+            <button type="button" class="ai-qchip" data-ai-act="confuse">${ICONS.ai} Bẫy từ dễ nhầm Part 5</button>
+          </div>
+        </div>
         <dl class="ledger">
           <div><dt>Từ đã học</dt><dd>${learned}</dd></div>
           <div><dt>Đã thuộc</dt><dd>${mastered}</dd></div>
@@ -636,6 +822,18 @@
           </ol>
         </div>
       </div>`;
+    streamHtml($("#ai-coach-msg"), tipMsg);
+    const aiForm = $("#today-ai-form");
+    if (aiForm) aiForm.onsubmit = (e) => {
+      e.preventDefault();
+      const q = $("#today-ai-in").value.trim();
+      if (!q) { if (window.WS && WS.openAI) WS.openAI(); return; }
+      $("#today-ai-in").value = "";
+      if (window.WS && WS.askAI) WS.askAI(q);
+    };
+    $$("[data-ai-act]").forEach((b) => (b.onclick = () => {
+      if (window.WS && WS.runAIAction) WS.runAIAction(b.dataset.aiAct);
+    }));
   }
 
   // ---------------------------------------------------------
@@ -866,12 +1064,12 @@
       transLoaded = true;
       const myView = a.id;
       for (const el of $$(".para-vi")) {
-        el.innerHTML = `<span class="spin"></span> Đang dịch…`;
+        el.innerHTML = aiThinking("AI đang dịch theo ngữ cảnh…", 2);
       }
       for (const el of $$(".para-vi")) {
         const vi = await translateVi(a.paragraphs[+el.dataset.pi]);
         if (!document.body.contains(el) || myView !== a.id) return; // đã chuyển trang
-        el.textContent = vi || "Không dịch được đoạn này (kiểm tra mạng).";
+        el.innerHTML = `<div class="ai-reveal">${esc(vi || "Không dịch được đoạn này (kiểm tra mạng).")}</div>`;
       }
     };
     if ($("#btn-to-fin")) $("#btn-to-fin").onclick = () => { readDeck = "fin"; readTopic = "all"; };
@@ -912,8 +1110,14 @@
       const ok = j === q.answer;
       $$(".opt", block).forEach((x, k) => { x.disabled = true; if (k === q.answer) x.classList.add("right"); else if (k === j) x.classList.add("wrong"); });
       const ex = $(".explain", block);
-      ex.innerHTML = `<b class="${ok ? "ok" : "no"}">${ok ? "Chính xác!" : "Chưa đúng."}</b> ${esc(q.explain || "")}`;
+      ex.innerHTML = `<div class="row between wrap" style="gap:8px;align-items:flex-start"><div style="flex:1;min-width:200px"><b class="${ok ? "ok" : "no"}">${ok ? "Chính xác!" : "Chưa đúng."}</b> ${esc(q.explain || "")}</div><button type="button" class="ai-inline-btn" data-ai-explain="1">${ICONS.ai} Giải thích sâu bằng AI</button></div>`;
       ex.classList.remove("hidden");
+      const aiBtn = $("[data-ai-explain]", ex);
+      if (aiBtn) aiBtn.onclick = (ev) => {
+        ev.stopPropagation();
+        if (window.WS && WS.explainQuestion) WS.explainQuestion({ q: q.q, options: q.options, answer: q.answer, chosen: j, explain: q.explain });
+      };
+      answerFx(b, ok);
       onAnswer(i, ok);
     };
   }
@@ -968,7 +1172,7 @@
         <div class="field"><label class="label" for="lk-ctx">Câu ngữ cảnh (giúp bạn nhớ lâu)</label>
           <textarea class="textarea" id="lk-ctx" rows="3" placeholder="Câu bạn gặp từ này…">${esc(context)}</textarea>
           <div class="ctx-vi hidden" id="lk-ctx-vi"></div>
-          <div class="row" style="margin-top:6px"><button type="button" class="btn btn-ghost btn-sm" id="lk-ctx-tr">Dịch cả câu</button></div></div>
+          <div class="row wrap" style="margin-top:6px;gap:8px"><button type="button" class="btn btn-ghost btn-sm" id="lk-ctx-tr">Dịch cả câu</button><button type="button" class="ai-inline-btn" id="lk-ai-btn">${ICONS.ai} AI phân tích họ từ &amp; mẹo nhớ</button></div></div>
         <div class="links"><a target="_blank" rel="noopener" href="https://dictionary.cambridge.org/dictionary/english-vietnamese/${encodeURIComponent(name.replace(/\s+/g, "-"))}">Cambridge Anh–Việt ↗</a>
           <a target="_blank" rel="noopener" href="https://www.investopedia.com/search?q=${encodeURIComponent(name)}">Investopedia ↗</a></div>
       </div>
@@ -990,12 +1194,12 @@
     let userTypedVi = false;
     $("#lk-vi").addEventListener("input", () => { userTypedVi = true; });
     if (!src.vi) {
-      $("#lk-vi-note").innerHTML = `<span class="spin"></span> Đang dịch tự động…`;
+      $("#lk-vi-note").innerHTML = aiThinking("AI đang dịch nghĩa tự động…", 0);
       translateVi(name).then((vi) => {
         if (myToken !== sheetToken) return;
         if (!vi) { $("#lk-vi-note").textContent = "Không dịch tự động được (kiểm tra mạng). Bạn gõ nghĩa giúp nhé."; return; }
         if (!userTypedVi && !$("#lk-vi").value.trim()) $("#lk-vi").value = vi;
-        $("#lk-vi-note").textContent = "✨ Dịch tự động. Đọc câu ngữ cảnh rồi sửa lại cho sát nghĩa nếu cần.";
+        $("#lk-vi-note").innerHTML = `<span class="ai-reveal">✦ Dịch tự động. Đọc câu ngữ cảnh rồi sửa lại cho sát nghĩa nếu cần.</span>`;
       });
     }
     // Dịch cả câu ngữ cảnh để hiểu từ trong câu
@@ -1004,18 +1208,22 @@
       const box = $("#lk-ctx-vi");
       if (!s) { box.classList.add("hidden"); return; }
       box.classList.remove("hidden");
-      box.innerHTML = `<span class="spin"></span> Đang dịch câu…`;
+      box.innerHTML = aiThinking("AI đang phân tích ngữ cảnh câu…", 1);
       translateVi(s).then((vi) => {
         if (myToken !== sheetToken) return;
-        box.innerHTML = vi ? `<span class="k">Nghĩa cả câu</span>${esc(vi)}` : `<span class="muted">Không dịch được câu này (kiểm tra mạng).</span>`;
+        box.innerHTML = vi ? `<div class="ai-reveal"><span class="k">Nghĩa cả câu</span><div>${esc(vi)}</div></div>` : `<span class="muted">Không dịch được câu này (kiểm tra mạng).</span>`;
       });
     };
     $("#lk-ctx-tr").onclick = translateCtx;
+    const lkAiBtn = $("#lk-ai-btn");
+    if (lkAiBtn) lkAiBtn.onclick = () => {
+      if (window.WS && WS.explainWord) WS.explainWord(name, $("#lk-ctx").value.trim());
+    };
     if (context) translateCtx();
 
     // Tra online nếu chưa có định nghĩa
     if (!src.en && !/\s/.test(name)) {
-      $("#lk-en").innerHTML = `<div class="loading"><span class="spin"></span> Đang tra từ điển online…</div>`;
+      $("#lk-en").innerHTML = aiThinking("Đang phân tích định nghĩa & ví dụ…", 2);
       const lookupWord = name;
       dictLookup(lookupWord).then(async (res) => {
         if (res === null) {
@@ -1030,7 +1238,7 @@
         apiPos = res.pos;
         if (!$("#lk-ipa").textContent) $("#lk-ipa").textContent = res.ipa;
         if (!$("#lk-pos").textContent) $("#lk-pos").textContent = res.pos;
-        $("#lk-en").innerHTML = `<div class="info-block"><div class="k">Định nghĩa (EN) · dictionaryapi.dev</div>
+        $("#lk-en").innerHTML = `<div class="info-block ai-reveal"><div class="k">Định nghĩa (EN) · dictionaryapi.dev</div>
           ${res.defs.map((d) => `<div style="margin-bottom:6px"><i class="muted">${esc(d.pos)}</i> — ${esc(d.def)}${d.ex ? `<div class="muted small" style="font-family:var(--serif)">“${esc(d.ex)}”</div>` : ""}</div>`).join("")}</div>`;
         $("#lk-en").dataset.en = res.defs[0] ? res.defs[0].def : "";
       });
@@ -1262,11 +1470,11 @@
         $("#f-info").textContent = `Có sẵn trong bộ từ vựng: ${t.en || t.vi}`;
         return;
       }
-      $("#f-info").textContent = "Đang tra từ điển và dịch tự động…";
+      $("#f-info").innerHTML = aiThinking("AI đang tra từ điển và dịch nghĩa…", 0);
       const [r, vi] = await Promise.all([dictLookup(term), translateVi(term)]);
       if (vi && !$("#f-vi").value.trim()) $("#f-vi").value = vi;
-      if (r) { autoData = { ipa: r.ipa, pos: r.pos, en: r.defs[0] ? r.defs[0].def : "", audio: r.audio }; $("#f-info").textContent = `${r.ipa} · ${r.defs.map((d) => d.pos + ": " + d.def).slice(0, 2).join(" | ")}`; }
-      else $("#f-info").textContent = vi ? "✨ Đã dịch tự động nghĩa tiếng Việt, bạn kiểm tra lại nhé." : r === null ? "Không có trong từ điển online, bạn tự gõ nghĩa nhé." : "Không kết nối được từ điển online.";
+      if (r) { autoData = { ipa: r.ipa, pos: r.pos, en: r.defs[0] ? r.defs[0].def : "", audio: r.audio }; $("#f-info").innerHTML = `<span class="ai-reveal">${esc(`${r.ipa} · ${r.defs.map((d) => d.pos + ": " + d.def).slice(0, 2).join(" | ")}`)}</span>`; }
+      else $("#f-info").innerHTML = `<span class="ai-reveal">${vi ? "✦ Đã dịch tự động nghĩa tiếng Việt, bạn kiểm tra lại nhé." : r === null ? "Không có trong từ điển online, bạn tự gõ nghĩa nhé." : "Không kết nối được từ điển online."}</span>`;
     };
     form.onsubmit = (e) => {
       e.preventDefault();
@@ -1350,13 +1558,14 @@
       const done = rvStats[1] + rvStats[2] + rvStats[3] + rvStats[4];
       const stat = (n, l, c) => `<div class="rv-stat ${c}"><b>${n}</b><span>${l}</span></div>`;
       box.innerHTML = `<div class="card flash rv-done">
-        <div class="rv-done-ico">${ICONS.check}</div>
+        <div class="rv-done-ico" id="rv-done-ico">${ICONS.check}</div>
         <h3>${due === 0 ? "Xong hết thẻ đến hạn hôm nay!" : "Hết lượt này"}</h3>
         <p class="muted">Hôm nay bạn đã ôn ${S.daily.reviews} thẻ. ${due ? `Còn ${due} thẻ đến hạn.` : `Trong 24 giờ tới có <b>${tomorrow}</b> từ đến hạn ôn.`}</p>
         ${done ? `<div class="rv-stats">${stat(rvStats[1], "Chưa nhớ", "r1")}${stat(rvStats[2], "Mang máng", "r2")}${stat(rvStats[3], "Nhớ được", "r3")}${stat(rvStats[4], "Quá dễ", "r4")}</div>` : ""}
         <div class="row" style="justify-content:center;margin-top:18px;flex-wrap:wrap">
           ${due ? `<button class="btn btn-primary" id="rv-again">Ôn tiếp</button>` : `<a class="btn btn-primary" href="#learn">Học từ mới</a><button class="btn" id="rv-extra">Luyện thêm 20 từ ngẫu nhiên</button>`}
           <a class="btn" href="#quiz">Sang Luyện đề</a></div></div>`;
+      if (done > 0) setTimeout(() => confetti($("#rv-done-ico")), 80);
       const a = $("#rv-again"), x = $("#rv-extra");
       if (a) a.onclick = () => { extraPractice = false; renderReview(); };
       if (x) x.onclick = () => { extraPractice = true; renderReview(); };
@@ -1386,39 +1595,67 @@
       ["r3", 3, "Nhớ được", "Nhớ ra sau vài giây"],
       ["r4", 4, "Quá dễ", "Nhìn là biết ngay"]
     ];
-    box.innerHTML = `<div class="flash">${head}<div class="card flash-card">
-      <div class="row between" style="margin-bottom:-8px">${memoryDots(w.srs)}<span class="xs muted">${esc(w.level || "")}</span></div>
-      <div class="front">
-        <div class="row" style="justify-content:center;gap:10px"><div class="word">${esc(w.term)}</div><button class="icon-btn" id="fl-say" title="Phát âm">${ICONS.speak}</button></div>
-        <div class="ipa" style="margin-top:4px">${esc(w.ipa || "")} ${w.pos ? "· " + esc(w.pos) : ""}</div>
-        ${ctx ? `<div class="ctx">${highlight(ctx, w.term)}</div>` : ""}
-      </div>
-      <div class="back ${revealed ? "" : "hidden"}" id="fl-back">
-        <div class="vi">${esc(w.vi)}</div>
-        ${w.en ? `<p class="muted small" style="text-align:center;margin-top:4px">${esc(w.en)}</p>` : ""}
-        ${w.collocations || w.synonyms ? `<div class="grid grid-2" style="margin-top:14px">
-          ${w.collocations ? `<div class="info-block small"><div class="k">Collocations</div>${esc(w.collocations)}</div>` : ""}
-          ${w.synonyms ? `<div class="info-block small"><div class="k">Paraphrase</div>${esc(w.synonyms)}</div>` : ""}</div>` : ""}
-        <div class="rate-q"><b>Lúc nãy bạn nhớ nghĩa từ này tới đâu?</b>
-          <button class="link-btn" id="rv-help-btn">${rvHelp ? "Ẩn giải thích" : "Các nút này là gì?"}</button></div>
-        <div class="rate-help ${rvHelp ? "" : "hidden"}" id="rv-help">
-          Đây là <b>ôn tập ngắt quãng</b>: bạn chấm mức nhớ, app hẹn ngày ôn lại. Nhớ càng chắc thì <b>lần gặp lại càng xa</b> (1 → 3 → 7 → 16 ngày…), nên từ dễ không làm phiền, từ khó được nhắc nhiều hơn.
-          Chọn <b>Chưa nhớ</b> thì từ quay lại ngay cuối lượt này. Khi khoảng cách đạt 21 ngày, từ được tính là <b>Đã thuộc</b>.
+    box.innerHTML = `<div class="flash">${head}
+      <div class="fc-3d ${revealed ? "is-flipped" : ""}" id="fc-3d">
+        <div class="fc-3d-inner">
+          <!-- Mặt trước Flashcard -->
+          <div class="card flash-card fc-face fc-face-front" id="fc-front">
+            <div class="row between">${memoryDots(w.srs)}<span class="xs muted">${esc(w.level || "")}</span></div>
+            <div class="front" style="padding:36px 10px 24px">
+              <div class="row" style="justify-content:center;gap:10px"><div class="word">${esc(w.term)}</div><button class="icon-btn" id="fl-say" type="button" title="Phát âm">${ICONS.speak}</button></div>
+              <div class="ipa" style="margin-top:4px">${esc(w.ipa || "")} ${w.pos ? "· " + esc(w.pos) : ""}</div>
+              ${ctx ? `<div class="ctx">${highlight(ctx, w.term)}</div>` : ""}
+            </div>
+            <div style="margin-top:16px">
+              <button class="btn btn-primary btn-block btn-lg" id="fl-reveal" type="button">Lật thẻ xem nghĩa <span class="kbd">Space</span></button>
+              <div class="center"><span class="fc-flip-hint">👆 Chạm vào thẻ hoặc nhấn Space để lật 3D</span></div>
+            </div>
+          </div>
+
+          <!-- Mặt sau Flashcard -->
+          <div class="card flash-card fc-face fc-face-back">
+            <div>
+              <div class="row between" style="margin-bottom:10px">
+                ${memoryDots(w.srs)}
+                <button class="btn btn-ghost btn-sm" id="fl-unflip" type="button">↩ Mặt trước</button>
+              </div>
+              <div class="row" style="justify-content:center;gap:8px">
+                <b style="font-size:20px">${esc(w.term)}</b>
+                <span class="ipa">${esc(w.ipa || "")}</span>
+                <button class="icon-btn" id="fl-say-back" type="button" title="Phát âm" style="width:30px;height:30px">${ICONS.speak}</button>
+              </div>
+              <div class="vi" style="margin-top:10px">${esc(w.vi)}</div>
+              ${w.en ? `<p class="muted small" style="text-align:center;margin-top:4px">${esc(w.en)}</p>` : ""}
+              ${ctx ? `<div class="ctx" style="font-size:16px;margin-top:12px">${highlight(ctx, w.term)}</div>` : ""}
+              ${w.collocations || w.synonyms ? `<div class="grid grid-2" style="margin-top:14px">
+                ${w.collocations ? `<div class="info-block small"><div class="k">Collocations</div>${esc(w.collocations)}</div>` : ""}
+                ${w.synonyms ? `<div class="info-block small"><div class="k">Paraphrase</div>${esc(w.synonyms)}</div>` : ""}</div>` : ""}
+            </div>
+            <div>
+              <div class="rate-q"><b>Lúc nãy bạn nhớ nghĩa từ này tới đâu?</b>
+                <button class="link-btn" id="rv-help-btn" type="button">${rvHelp ? "Ẩn giải thích" : "Các nút này là gì?"}</button></div>
+              <div class="rate-help ${rvHelp ? "" : "hidden"}" id="rv-help">
+                Đây là <b>ôn tập ngắt quãng</b>: bạn chấm mức nhớ, app hẹn ngày ôn lại. Nhớ càng chắc thì <b>lần gặp lại càng xa</b> (1 → 3 → 7 → 16 ngày…), nên từ dễ không làm phiền, từ khó được nhắc nhiều hơn.
+                Chọn <b>Chưa nhớ</b> thì từ quay lại ngay cuối lượt này. Khi khoảng cách đạt 21 ngày, từ được tính là <b>Đã thuộc</b>.
+              </div>
+              <div class="rate">
+                ${RATES.map(([c, r, l, d]) => `<button class="${c}" data-rate="${r}" type="button" title="${d}"><span class="rk">${r}</span>${l}<small>${intervalLabel(w.srs, r)}</small></button>`).join("")}
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="rate">
-          ${RATES.map(([c, r, l, d]) => `<button class="${c}" data-rate="${r}" title="${d}"><span class="rk">${r}</span>${l}<small>${intervalLabel(w.srs, r)}</small></button>`).join("")}
-        </div>
-      </div>
-      <div id="fl-reveal-wrap" class="${revealed ? "hidden" : ""}" style="margin-top:22px">
-        <button class="btn btn-primary btn-block btn-lg" id="fl-reveal">Lật thẻ xem nghĩa <span class="kbd">Space</span></button>
-        <p class="xs muted" style="text-align:center;margin-top:8px">Tự nói nghĩa trong đầu trước, rồi mới lật. Nhớ hay quên đều được, quan trọng là chấm thật lòng.</p>
-      </div></div></div>`;
-    $("#fl-say").onclick = () => speak(w.term, w.audio);
-    $("#fl-reveal").onclick = () => {
+      </div></div>`;
+    const flipToBack = () => {
+      if (revealed) return;
       revealed = true;
-      $("#fl-back").classList.remove("hidden"); $("#fl-reveal-wrap").classList.add("hidden");
+      $("#fc-3d").classList.add("is-flipped");
       speak(w.term, w.audio);
     };
+    $("#fl-say").onclick = (e) => { e.stopPropagation(); speak(w.term, w.audio); };
+    $("#fl-say-back").onclick = () => speak(w.term, w.audio);
+    $("#fl-reveal").onclick = (e) => { e.stopPropagation(); flipToBack(); };
+    $("#fc-front").onclick = (e) => { if (!e.target.closest("button")) flipToBack(); };
+    $("#fl-unflip").onclick = () => { revealed = false; $("#fc-3d").classList.remove("is-flipped"); };
     $("#rv-help-btn").onclick = () => {
       rvHelp = !rvHelp;
       $("#rv-help").classList.toggle("hidden", !rvHelp);
@@ -1449,6 +1686,7 @@
       if (!val) { input.focus(); return; } // chưa gõ gì thì không chấm (tránh lỡ tay Enter bị tính sai)
       checked = true;
       const ok = val === norm(answer) || val === norm(w.term);
+      answerFx(input, ok);
       const fb = $("#cz-fb");
       fb.classList.remove("hidden");
       fb.innerHTML = ok ? `<b class="ok">Chính xác!</b> ${esc(answer)} — ${esc(w.vi)}` : `<b class="no">Chưa đúng.</b> Đáp án: <b>${esc(answer)}</b> (${esc(w.term)}) — ${esc(w.vi)}`;
@@ -1639,6 +1877,11 @@
   }
   $("#accent-us").onclick = () => { setAccent("en-US"); toast("Giọng Mỹ (US)"); };
   $("#accent-uk").onclick = () => { setAccent("en-GB"); toast("Giọng Anh (UK)"); };
+  const themeToggle = $("#theme-toggle");
+  if (themeToggle) {
+    applyTheme(currentTheme(), true);
+    themeToggle.onclick = () => applyTheme(currentTheme() === "dark" ? "light" : "dark");
+  }
 
   // ---------------------------------------------------------
   // 15. "Cửa" cho các file tính năng khác (vd js/listen.js)
@@ -1655,9 +1898,10 @@
     speakText, translateVi, openLookup, findWord, splitSentences,
     speak, highlight, topicOf, addWord, termToWord, schedule, DAY, termRegex, findTerm, stemCandidates, closeSheet,
     dueWords, REVIEW_CAP, noteMistake, openMistakes, isLearned, updateBadges, speakSeq, stopSeq, voiceFor, questionHtml, bindQuestions,
+    confetti, answerFx, aiThinking,
     get TOEIC_QUIZ() { return TOEIC_QUIZ; },
     refresh: () => route(),               // vẽ lại trang hiện tại (vd sau khi đồng bộ kéo dữ liệu mới về)
-    data: { TOEIC, EXTRA, TERMS, TOEIC_ARTICLES, ARTICLES, STAGES, DECKS },
+    data: { TOEIC, EXTRA, TERMS, PHRASES, ALL_TERMS, TOEIC_ARTICLES, ARTICLES, STAGES, DECKS, QUIZ },
     registerPage(id, render) {
       PAGES[id] = render;
       // Nếu đang đứng đúng trang đó (vd F5 tại #listen) thì vẽ lại ngay

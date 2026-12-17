@@ -17,7 +17,11 @@ window.WS_CONFIG = {
   },
 
   accent: "en-US",          // giọng đọc mặc định: "en-US" (Mỹ) hoặc "en-GB" (Anh)
-  backupReminderDays: 7     // nhắc tải file backup sau mỗi 7 ngày
+  backupReminderDays: 7,    // nhắc tải file backup sau mỗi 7 ngày
+
+  // (Tùy chọn) Mã Gemini API miễn phí từ https://aistudio.google.com/apikey
+  // Điền vào đây nếu muốn mọi máy dùng chung đều chat được với Gemini AI ngay mà không cần nhập lại
+  geminiKey: ""
 };
 
 // Chủ đề THUẬT NGỮ TÀI CHÍNH (id không được đổi, tên hiển thị đổi thoải mái)

@@ -246,10 +246,12 @@
           ses.right++;
           graduate(task.w, false);
           WS.speak(t.term, t.audio);
+          if (WS.answerFx) WS.answerFx(input, true);
           feedback(true, `<b>${exact ? "Chính xác!" : "Gần đúng, chỉ sai 1 chữ."}</b> ${esc(task.answer)} — ${esc(t.vi)}`);
         } else {
           ses.wrong++; task.w.miss++;
           retryLater(task);
+          if (WS.answerFx) WS.answerFx(input, false);
           feedback(false, `<b>Chưa đúng.</b> Đáp án: <b class="ans">${esc(task.answer)}</b> — từ này sẽ quay lại sau ít phút.`);
         }
       };
@@ -269,6 +271,8 @@
       if (o === t) b.classList.add("right");
       else if (+b.dataset.i === i) b.classList.add("wrong");
     });
+    const clickedBtn = $(`.ln-opt[data-i="${i}"]`);
+    if (WS.answerFx) WS.answerFx(clickedBtn, ok);
     if (task.type === "mcen") WS.speak(t.term, t.audio);
     if (ok) {
       ses.right++;
@@ -291,7 +295,7 @@
     const s = ses, total = s.right + s.wrong;
     const acc = total ? Math.round((s.right / total) * 100) : 100;
     $("#view").innerHTML = `<div class="learn"><div class="card ln-card ln-done fade-in">
-      <div class="rv-done-ico">${ICONS.check}</div>
+      <div class="rv-done-ico" id="ln-done-ico">${ICONS.check}</div>
       <h2>Xong bài học!</h2>
       <p class="muted">${s.words.length} từ mới · trả lời đúng ${acc}% · các từ này sẽ hiện trong <b>Ôn tập</b> từ ngày mai.</p>
       <div class="ln-result">
@@ -306,6 +310,7 @@
         <button class="btn" id="ln-map">Về lộ trình</button>
         <a class="btn" href="#listen">Luyện nghe</a>
       </div></div></div>`;
+    if (WS.confetti) setTimeout(() => WS.confetti($("#ln-done-ico")), 80);
     $$("[data-say]").forEach((b) => (b.onclick = () => WS.speak(b.dataset.say)));
     const deckId = s.deckId;
     ses = null;

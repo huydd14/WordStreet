@@ -63,7 +63,7 @@
     const r = range.getBoundingClientRect();
     if (!r.width && !r.height) return hidePop();
     picked = { text, node: range.startContainer };
-    pop.innerHTML = `🔍 Tra & lưu <b>“${esc(text.length > 28 ? text.slice(0, 26) + "…" : text)}”</b>`;
+    pop.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px">${WS.ICONS.ai ? `<span style="width:15px;height:15px;display:inline-flex;color:#FDE68A">${WS.ICONS.ai}</span>` : ""}<span>Tra &amp; AI <b>“${esc(text.length > 28 ? text.slice(0, 26) + "…" : text)}”</b></span></span>`;
     pop.classList.remove("hidden");
     const w = pop.offsetWidth;
     const left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2));

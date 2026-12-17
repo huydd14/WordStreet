@@ -7,10 +7,10 @@
    - Mất mạng: lấy bản đã lưu ra dùng.
    Chỉ lưu file của chính web này. Tra từ, dịch, đồng bộ GitHub vẫn cần mạng.
    ============================================================ */
-const CACHE = "wordstreet-v4";
+const CACHE = "wordstreet-v5";
 const SHELL = [
   "./", "index.html", "css/style.css", "manifest.webmanifest",
-  "js/app.js", "js/listen.js", "js/learn.js", "js/part2.js", "js/part34.js", "js/part6.js", "js/test.js", "js/ets.js", "js/sync.js", "js/quicknote.js",
+  "js/app.js", "js/listen.js", "js/learn.js", "js/part2.js", "js/part34.js", "js/part6.js", "js/test.js", "js/ets.js", "js/sync.js", "js/quicknote.js", "js/ai.js",
   "data/config.js", "data/terms.js", "data/toeic600-1.js", "data/toeic600-2.js", "data/toeic600-3.js",
   "data/toeic-extra-1.js", "data/toeic-extra-2.js", "data/toeic-extra-3.js", "data/toeic-extra-4.js",
   "data/phrases.js", "data/toeic-reading.js", "data/toeic-quiz.js", "data/toeic-quiz-2.js", "data/articles.js", "data/quiz.js",

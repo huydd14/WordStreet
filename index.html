@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WordStreet — English for Finance (TOEIC 800+ & C1)</title>
   <meta name="description" content="WordStreet: tự học tiếng Anh tài chính và 600 từ vựng TOEIC — đọc báo kinh tế, tra và lưu từ, ôn tập ngắt quãng, luyện đề TOEIC 800+ và C1." />
-  <meta name="theme-color" content="#1f3d35" />
-  <!-- Logo: chữ W vẽ bằng đường biểu đồ đi lên -->
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f3d35'/%3E%3Cpath d='M6 10.5l5 11 5-7.5 5 7.5 5-12' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M22.6 9.6L26 9.5l.4 3.4' fill='none' stroke='%23f2d675' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <meta name="theme-color" content="#FAF8F5" id="meta-theme-color" />
+  <!-- Logo AI: chữ W kết hợp chùm sao AI lấp lánh -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='32' y2='32' gradientUnits='userSpaceOnUse'%3E%3Cstop stop-color='%23DF7B59'/%3E%3Cstop offset='.55' stop-color='%23C96442'/%3E%3Cstop offset='1' stop-color='%239E472A'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9.5' fill='url(%23g)'/%3E%3Cpath d='M6.2 13l4.3 9.5 4.8-7.5 4.8 7.5 3.2-7' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M24.2 5l1.15 3.1 3.15 1.15-3.15 1.15-1.15 3.1-1.15-3.1-3.15-1.15 3.15-1.15z' fill='%23FDE68A'/%3E%3Ccircle cx='9.2' cy='8.8' r='1.3' fill='%23FDE68A' opacity='.85'/%3E%3C/svg%3E" />
   <!-- Cài web như app trên điện thoại (PWA) -->
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
@@ -16,17 +16,36 @@
   <meta name="apple-mobile-web-app-title" content="WordStreet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Literata:opsz,wght@7..72,400;7..72,500;7..72,600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Literata:opsz,wght@7..72,400;7..72,500;7..72,600&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
+  <script>
+    // Mặc định luôn mở nền Sáng giấy ấm để dịu mắt khi đọc bài; chỉ bật Tối khi người dùng chủ động chọn
+    try {
+      var t = localStorage.getItem("wordstreet_theme_v1");
+      if (t === "dark") {
+        document.documentElement.setAttribute("data-theme", "dark");
+        var m = document.getElementById("meta-theme-color");
+        if (m) m.setAttribute("content", "#191918");
+      }
+    } catch (e) {}
+  </script>
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="#today" id="brand-link">
       <span class="brand-mark" aria-hidden="true">
         <svg viewBox="0 0 32 32">
-          <rect width="32" height="32" rx="8" class="bm-bg" />
-          <path d="M6 10.5l5 11 5-7.5 5 7.5 5-12" class="bm-line" />
-          <path d="M22.6 9.6L26 9.5l.4 3.4" class="bm-arrow" />
+          <defs>
+            <linearGradient id="ws-brand-grad" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#E58564" />
+              <stop offset="0.55" stop-color="#C96442" />
+              <stop offset="1" stop-color="#9A4326" />
+            </linearGradient>
+          </defs>
+          <rect width="32" height="32" rx="10" fill="url(#ws-brand-grad)" />
+          <path d="M6.2 13.2l4.3 9.3 4.8-7.3 4.8 7.3 3.2-6.8" class="bm-line" />
+          <path d="M24.2 4.8l1.2 3.15 3.15 1.2-3.15 1.2-1.2 3.15-1.2-3.15-3.15-1.2 3.15-1.2z" class="bm-star" />
+          <circle cx="9.2" cy="8.8" r="1.25" class="bm-dot" />
         </svg>
       </span>
       <span class="brand-text">
@@ -35,6 +54,13 @@
       </span>
     </a>
     <nav class="nav" id="nav" aria-label="Điều hướng chính"></nav>
+    <button class="ai-top-btn" id="ai-open-btn" type="button" title="Mở Trợ lý AI học TOEIC (Hỏi ngữ pháp, phân tích từ & lỗi sai)">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M10.5 3.5l1.6 4.4 4.4 1.6-4.4 1.6-1.6 4.4-1.6-4.4-4.4-1.6 4.4-1.6z" fill="currentColor"/>
+        <path d="M18.5 13.5l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9z" fill="currentColor" opacity=".72"/>
+      </svg>
+      <span>Hỏi AI</span>
+    </button>
     <!-- Nút đồng bộ giữa các máy (js/sync.js tô màu chấm trạng thái) -->
     <a class="sync-btn" id="sync-btn" href="#sync" data-state="off" title="Đồng bộ giữa các máy" aria-label="Đồng bộ giữa các máy">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 9.5z"/></svg>
@@ -42,6 +68,7 @@
     </a>
     <!-- Nút Đăng nhập / avatar + tên người dùng (js/sync.js vẽ, chỉ hiện khi đã cài Firebase) -->
     <div class="user-box hidden" id="user-box"></div>
+    <button class="theme-btn" id="theme-toggle" type="button" title="Đổi giao diện Sáng / Tối" aria-label="Đổi giao diện Sáng / Tối"></button>
     <div class="accent-toggle" role="group" aria-label="Giọng phát âm">
       <button id="accent-us" type="button">US</button>
       <button id="accent-uk" type="button">UK</button>
@@ -58,6 +85,10 @@
   <!-- Bảng tra từ -->
   <div id="sheet-backdrop" class="sheet-backdrop hidden"></div>
   <aside id="sheet" class="sheet" aria-hidden="true" aria-label="Tra từ"></aside>
+
+  <!-- Khung Trợ lý AI trượt bên phải -->
+  <div id="ai-backdrop" class="sheet-backdrop hidden"></div>
+  <aside id="ai-drawer" class="sheet ai-drawer" aria-hidden="true" aria-label="Trợ lý AI WordStreet"></aside>
 
   <div id="toast" class="toast hidden" role="status"></div>
 
@@ -93,6 +124,7 @@
   <script src="js/ets.js"></script>
   <script src="js/sync.js"></script>
   <script src="js/quicknote.js"></script>
+  <script src="js/ai.js"></script>
   <script>
     // Bật chế độ app (chỉ chạy khi web nằm trên mạng, vd GitHub Pages; mở file trên máy thì bỏ qua)
     if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) navigator.serviceWorker.register("sw.js");

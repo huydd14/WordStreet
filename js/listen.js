@@ -262,7 +262,7 @@
           <div class="legend xs muted"><span class="dw dw-ok">đúng</span> <span class="dw dw-typo">sai chính tả nhẹ</span> <span class="dw dw-miss">thiếu / nghe nhầm</span></div>
           ${g.extras.length ? `<div class="small" style="margin-top:6px"><span class="muted">Từ thừa / sai bạn đã gõ:</span> ${g.extras.map((w) => `<s class="extra-w">${esc(w)}</s>`).join(" ")}</div>` : ""}
           <div class="k" style="margin-top:12px">Nghĩa cả câu</div>
-          <div class="vi-line" id="ls-vi"><span class="spin"></span> Đang dịch…</div>
+          <div class="vi-line" id="ls-vi">${WS.aiThinking ? WS.aiThinking("AI đang dịch câu nghe…", 1) : '<span class="spin"></span> Đang dịch…'}</div>
           <p class="muted xs" style="margin-top:8px">${esc(item.from)}</p>
           <div class="row" style="margin-top:12px">
             <button class="btn" id="ls-again">${ICONS.speak} Nghe lại</button>
@@ -270,7 +270,8 @@
             <button class="btn btn-primary" id="ls-next">${s.idx + 1 < s.list.length ? "Câu tiếp →" : "Xem kết quả"}</button>
           </div>
         </div>`;
-      WS.translateVi(item.text).then((vi) => { const el = $("#ls-vi"); if (el) el.textContent = vi || "Không dịch được (kiểm tra mạng)."; });
+      if (!restore && WS.answerFx) WS.answerFx($("#ls-input"), g.score >= 80);
+      WS.translateVi(item.text).then((vi) => { const el = $("#ls-vi"); if (el) el.innerHTML = `<div class="ai-reveal">${esc(vi || "Không dịch được (kiểm tra mạng).")}</div>`; });
       $("#ls-graded").onclick = (e) => {
         const w = e.target.closest(".dw");
         if (w) WS.openLookup(keyOf(w.dataset.w).replace(/'s$/, ""), { context: item.text, source: "Luyện nghe" });

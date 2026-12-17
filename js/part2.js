@@ -103,7 +103,7 @@
                 <span class="letter">${"ABC"[k]}</span><span>${show ? esc(it.opts[oi]) : '<span class="muted">Câu trả lời ' + "ABC"[k] + "</span>"}</span></button>`;
             }).join("")}
           </div>
-          ${ans !== null ? `<div class="explain"><b class="${ans === right ? "ok" : "no"}">${ans === right ? "Chính xác!" : "Chưa đúng. Đáp án là " + "ABC"[right] + "."}</b> ${esc(it.ex)}</div>
+          ${ans !== null ? `<div class="explain"><div class="row between wrap" style="gap:8px;align-items:flex-start"><div style="flex:1;min-width:200px"><b class="${ans === right ? "ok" : "no"}">${ans === right ? "Chính xác!" : "Chưa đúng. Đáp án là " + "ABC"[right] + "."}</b> ${esc(it.ex)}</div>${ICONS.ai ? `<button type="button" class="ai-inline-btn" id="p2-ai-btn">${ICONS.ai} Giải thích sâu bằng AI</button>` : ""}</div></div>
             <div class="ln-actions"><span class="xs muted">Bôi đen chữ bất kỳ để tra và lưu từ.</span>
               <span class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" id="p2-retry" title="Giấu đáp án, nghe và chọn lại">↻ Làm lại câu này</button>
               <button class="btn btn-primary" data-next>${ses.idx + 1 < ses.list.length ? "Câu tiếp" : "Xem kết quả"} <span class="kbd">Enter</span></button></span></div>`
@@ -121,6 +121,10 @@
     $("#p2-prev").onclick = prev;
     const fw = $("#p2-fwd"); if (fw) fw.onclick = next;
     const rt = $("#p2-retry"); if (rt) rt.onclick = retry;
+    const aiB = $("#p2-ai-btn");
+    if (aiB) aiB.onclick = () => {
+      if (WS.explainQuestion) WS.explainQuestion({ q: "Part 2 Question: " + it.q, options: cur.order.map((oi) => it.opts[oi]), answer: right, chosen: ans, explain: it.ex });
+    };
     if (autoplay) setTimeout(() => play(it, cur.order), 250);
   }
 
@@ -140,6 +144,7 @@
       WS.bump("listen");
     } else WS.save();
     drawQ(false);
+    if (WS.answerFx) WS.answerFx($(`.p2-opts .opt[data-k="${k}"]`), ok);
   }
   // Đi tới câu idx: câu đã làm thì hiện lại đáp án đã chọn, câu chưa làm thì tự đọc
   function go(idx, autoplay) {
