@@ -1,9 +1,10 @@
 /* ============================================================
    WordStreet — THI THỬ MINI & ĐIỂM ƯỚC LƯỢNG (js/test.js)
    ------------------------------------------------------------
-   29 câu, 25 phút, đi theo thứ tự giống đề thật:
-     Nghe: 6 câu Part 2 + 1 bài Part 3 + 1 bài Part 4 (12 câu)
-     Đọc : 10 câu Part 5 + 1 đoạn Part 6 + 1 bài Part 7 (17 câu)
+   2 chế độ, đi theo thứ tự giống đề thật (Nghe rồi Đọc):
+     MINI : 29 câu, 25 phút  – 6 Part 2, 1 bài Part 3, 1 bài Part 4 | 10 Part 5, 1 đoạn Part 6, 1 bài Part 7
+     DÀI  : ~100 câu, 60 phút (nửa đề thật) – 20 Part 2, 5 bài Part 3, 4 bài Part 4 | 25 Part 5, 3 đoạn Part 6, 5 bài Part 7
+   Câu hỏi lấy ngẫu nhiên từ các bộ luyện tập + data/toeic-mock.js.
    Trong lúc làm KHÔNG hiện đúng/sai. Nộp bài xong mới chấm,
    quy ra điểm Nghe / Đọc trên thang 5–495 (ước lượng thô, sai số khoảng ±50).
    Lần đầu tiên = bài kiểm tra đầu vào → gợi ý nên học từ mức nào.
@@ -13,8 +14,12 @@
   "use strict";
   if (!window.WS) return;
   const { $, $$, esc, shuffle, ICONS } = WS;
-  const MINUTES = 25;
+  const MODES = {
+    mini: { name: "Thi thử mini", min: 25, p2: 6, p3: 1, p4: 1, p5a: 5, p5b: 5, p6: 1, p7: 1 },
+    long: { name: "Thi thử dài", min: 60, p2: 20, p3: 5, p4: 4, p5a: 12, p5b: 13, p6: 3, p7: 5 }
+  };
   const P2 = window.WS_TOEIC_PART2 || [], P34 = window.WS_TOEIC_PART34 || [], P6 = window.WS_TOEIC_PART6 || [];
+  const P7X = window.WS_TOEIC_PART7 || [];
 
   const tests = () => (WS.S.tests || (WS.S.tests = []));
   // Quy % đúng ra điểm thang 5–495 (làm tròn 5 điểm như đề thật)
@@ -28,29 +33,31 @@
   }
 
   // ---------- Tạo đề ----------
-  function build() {
+  function build(M) {
     const units = [];
-    shuffle(P2).slice(0, 6).forEach((it) => units.push({ kind: "p2", sec: "L", it, order: shuffle([0, 1, 2]), qs: [{ answer: null }] }));
-    const p3 = shuffle(P34.filter((x) => x.part === 3))[0], p4 = shuffle(P34.filter((x) => x.part === 4))[0];
-    [p3, p4].filter(Boolean).forEach((set) => units.push({ kind: "p34", sec: "L", set, qs: set.qs }));
+    shuffle(P2).slice(0, M.p2).forEach((it) => units.push({ kind: "p2", sec: "L", it, order: shuffle([0, 1, 2]), qs: [{ answer: null }] }));
+    const p3 = shuffle(P34.filter((x) => x.part === 3)).slice(0, M.p3), p4 = shuffle(P34.filter((x) => x.part === 4)).slice(0, M.p4);
+    p3.concat(p4).forEach((set) => units.push({ kind: "p34", sec: "L", set, qs: set.qs }));
     const bank = WS.TOEIC_QUIZ;
-    const p5 = shuffle(bank.filter((q) => q.level === "B1")).slice(0, 5).concat(shuffle(bank.filter((q) => q.level !== "B1")).slice(0, 5));
+    const p5 = shuffle(bank.filter((q) => q.level === "B1")).slice(0, M.p5a).concat(shuffle(bank.filter((q) => q.level !== "B1")).slice(0, M.p5b));
     p5.forEach((q) => units.push({ kind: "p5", sec: "R", q, qs: [q] }));
-    const p6 = shuffle(P6)[0]; if (p6) units.push({ kind: "p6", sec: "R", set: p6, qs: p6.qs });
+    shuffle(P6).slice(0, M.p6).forEach((p6) => units.push({ kind: "p6", sec: "R", set: p6, qs: p6.qs }));
+    // Part 7: ưu tiên bài kiểu đề thi (WS_TOEIC_PART7), thiếu thì lấy thêm bài đọc TOEIC
     const arts = WS.data.TOEIC_ARTICLES.filter((a) => a.questions && a.questions.length);
-    const p7 = shuffle(arts)[0]; if (p7) units.push({ kind: "p7", sec: "R", a: p7, qs: p7.questions });
+    shuffle(P7X).concat(shuffle(arts)).slice(0, M.p7).forEach((a) => units.push({ kind: "p7", sec: "R", a, qs: a.questions }));
     units.forEach((u) => (u.ans = u.qs.map(() => null)));
     return units;
   }
 
-  let T = null; // { units, idx, start, timer, finished }
+  let T = null; // { mode, min, units, idx, start, finished }
 
-  function start() {
-    T = { units: build(), idx: 0, start: Date.now(), finished: false };
+  function start(mode) {
+    const M = MODES[mode] || MODES.mini;
+    T = { mode: MODES[mode] ? mode : "mini", min: M.min, units: build(M), idx: 0, start: Date.now(), finished: false };
     history.replaceState(null, "", "#test");
     draw();
   }
-  const leftMs = () => T.start + MINUTES * 60000 - Date.now();
+  const leftMs = () => T.start + T.min * 60000 - Date.now();
   const fmt = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
   function tick() {
     if (!T || T.finished) return;
@@ -131,7 +138,7 @@
       if (u.kind === "p5") WS.noteMistake("toeic", q.q, ok);
       if (u.kind === "p6") WS.noteMistake("p6", u.set.id + " · chỗ trống " + (qi + 1), ok);
     }));
-    const rec = { t: Date.now(), lc, ln, rc, rn, l: scale(lc, ln), r: scale(rc, rn), timeUp: !!timeUp, min: Math.round((Date.now() - T.start) / 60000) };
+    const rec = { t: Date.now(), mode: T.mode, lc, ln, rc, rn, l: scale(lc, ln), r: scale(rc, rn), timeUp: !!timeUp, min: Math.round((Date.now() - T.start) / 60000) };
     rec.total = rec.l + rec.r;
     const first = !tests().length;
     tests().push(rec);
@@ -158,10 +165,10 @@
     $("#view").innerHTML = `
       <div class="t-wrap">
         <div class="card t-card center">
-          <p class="muted small">${first ? "Kết quả bài kiểm tra đầu vào" : "Kết quả thi thử"}${rec.timeUp ? " · hết giờ, tự nộp" : ""}</p>
+          <p class="muted small">${first ? "Kết quả bài kiểm tra đầu vào" : "Kết quả " + (MODES[rec.mode] || MODES.mini).name.toLowerCase()}${rec.timeUp ? " · hết giờ, tự nộp" : ""}</p>
           <div class="t-score">${rec.total}<small>/990</small></div>
           <div class="t-split"><div><b>${rec.l}</b><span>Nghe · đúng ${rec.lc}/${rec.ln}</span></div><div><b>${rec.r}</b><span>Đọc · đúng ${rec.rc}/${rec.rn}</span></div></div>
-          <p class="xs muted" style="margin-top:10px">Ước lượng thô từ ${rec.ln + rec.rn} câu (đề thật 200 câu), sai số khoảng ±50 điểm. Nhìn xu hướng qua nhiều lần thi mới chính xác.</p>
+          <p class="xs muted" style="margin-top:10px">Ước lượng thô từ ${rec.ln + rec.rn} câu (đề thật 200 câu), sai số khoảng ${rec.ln + rec.rn >= 80 ? "±30" : "±50"} điểm. Nhìn xu hướng qua nhiều lần thi mới chính xác.</p>
           <div class="tip" style="text-align:left;margin-top:16px"><b>Mức hiện tại: ${lv.name}.</b> ${lv.tip}</div>
           <div class="row" style="justify-content:center;margin-top:16px;flex-wrap:wrap">
             <a class="btn btn-primary" href="${lv.href}">${lv.cta}</a><a class="btn" href="#mistakes">Mở Sổ câu sai</a><a class="btn btn-ghost" href="#today">Về Hôm nay</a></div>
@@ -176,30 +183,39 @@
     const best = list.reduce((m, x) => Math.max(m, x.total), 0);
     const maxBar = 990;
     $("#view").innerHTML = `
-      <div class="page-head"><div><h1>${list.length ? "Thi thử mini" : "Kiểm tra đầu vào"}</h1>
-        <p>29 câu trong ${MINUTES} phút, đủ các phần giống đề thật: Nghe (Part 2, 3, 4) rồi Đọc (Part 5, 6, 7). Trong lúc làm không hiện đúng sai. Nộp bài xong web quy ra điểm ước lượng và gợi ý nên học gì tiếp.</p></div></div>
+      <div class="page-head"><div><h1>${list.length ? "Thi thử" : "Kiểm tra đầu vào"}</h1>
+        <p>Làm như thi thật: Nghe (Part 2, 3, 4) rồi Đọc (Part 5, 6, 7). Trong lúc làm không hiện đúng sai. Nộp bài xong web quy ra điểm ước lượng, câu sai vào Sổ câu sai. Đề do WordStreet soạn theo đúng dạng TOEIC, mỗi lần làm câu hỏi được trộn ngẫu nhiên.</p></div></div>
       <div class="grid grid-2">
         <div class="card">
-          <h3 style="font-size:17px">${list.length ? "Làm thêm 1 bài" : "Làm bài đầu tiên"}</h3>
+          <h3 style="font-size:17px">Thi thử mini · 29 câu</h3>
           <ul class="t-list">
             <li>Nghe: 6 câu hỏi – đáp, 1 hội thoại, 1 bài nói (12 câu)</li>
             <li>Đọc: 10 câu điền từ, 1 đoạn văn, 1 bài đọc (17 câu)</li>
-            <li>Cần loa hoặc tai nghe. Ngồi chỗ yên tĩnh, làm một mạch.</li>
+            <li>${list.length ? "Kiểm tra nhanh trong giờ nghỉ." : "Nên làm bài này trước để biết mình đang ở đâu."}</li>
           </ul>
-          <button class="btn btn-primary btn-lg" id="t-start">Bắt đầu · ${MINUTES} phút</button>
-          <p class="xs muted" style="margin-top:10px">Nên thi lại khoảng 2 tuần 1 lần để xem tiến bộ.</p>
+          <button class="btn btn-primary btn-lg" data-mode="mini">Bắt đầu · ${MODES.mini.min} phút</button>
         </div>
         <div class="card">
-          <h3 style="font-size:17px">Các lần thi</h3>
-          ${list.length ? `<p class="small muted" style="margin:4px 0 12px">Gần nhất: <b class="t-inline">${last.total}</b> · Cao nhất: <b class="t-inline">${best}</b> · Mục tiêu: <b class="t-inline">800</b></p>
-            <div class="t-chart">${list.slice(-12).map((x) => `<div class="t-col" title="${new Date(x.t).toLocaleDateString("vi-VN")}: ${x.total} (Nghe ${x.l} · Đọc ${x.r})">
-              <span class="t-val">${x.total}</span><div class="t-barwrap"><div class="t-bar" style="height:${(x.total / maxBar) * 100}%"></div><div class="t-goal" style="bottom:${(800 / maxBar) * 100}%"></div></div>
-              <span class="t-date">${new Date(x.t).toLocaleDateString("vi-VN", { day: "numeric", month: "numeric" })}</span></div>`).join("")}</div>
-            <p class="xs muted" style="margin-top:8px">Vạch ngang = mốc 800 điểm.</p>`
-          : `<p class="muted small" style="margin-top:6px">Chưa có lần thi nào. Bài đầu tiên được dùng làm kiểm tra đầu vào: web sẽ cho biết bạn đang ở khoảng bao nhiêu điểm và nên bắt đầu từ đâu.</p>`}
+          <h3 style="font-size:17px">Thi thử dài · ~100 câu</h3>
+          <ul class="t-list">
+            <li>Nghe: 20 câu hỏi – đáp, 5 hội thoại, 4 bài nói (47 câu)</li>
+            <li>Đọc: 25 câu điền từ, 3 đoạn văn, 5 bài đọc (~53 câu)</li>
+            <li>Bằng nửa đề thật: tập giữ sức tập trung, điểm sát hơn.</li>
+          </ul>
+          <button class="btn btn-primary btn-lg" data-mode="long">Bắt đầu · ${MODES.long.min} phút</button>
         </div>
+      </div>
+      <p class="xs muted" style="margin:10px 2px 0">Cần loa hoặc tai nghe, ngồi chỗ yên tĩnh, làm một mạch. Nên thi lại khoảng 2 tuần 1 lần. Có đề ETS gốc trên laptop? Vào mục <a href="#ets">Đề ETS</a>.</p>
+      <div class="card" style="margin-top:16px">
+        <h3 style="font-size:17px">Các lần thi</h3>
+        ${list.length ? `<p class="small muted" style="margin:4px 0 12px">Gần nhất: <b class="t-inline">${last.total}</b> · Cao nhất: <b class="t-inline">${best}</b> · Mục tiêu: <b class="t-inline">800</b></p>
+          <div class="t-chart">${list.slice(-12).map((x) => `<div class="t-col" title="${new Date(x.t).toLocaleDateString("vi-VN")} · ${(MODES[x.mode] || MODES.mini).name}: ${x.total} (Nghe ${x.l} · Đọc ${x.r})">
+            <span class="t-val">${x.total}</span><div class="t-barwrap"><div class="t-bar" style="height:${(x.total / maxBar) * 100}%;opacity:${x.mode === "long" ? 1 : 0.55}"></div><div class="t-goal" style="bottom:${(800 / maxBar) * 100}%"></div></div>
+            <span class="t-date">${new Date(x.t).toLocaleDateString("vi-VN", { day: "numeric", month: "numeric" })}</span></div>`).join("")}</div>
+          <p class="xs muted" style="margin-top:8px">Vạch ngang = mốc 800 điểm. Cột đậm = thi thử dài, cột nhạt = mini.</p>`
+        : `<p class="muted small" style="margin-top:6px">Chưa có lần thi nào. Bài đầu tiên được dùng làm kiểm tra đầu vào: web sẽ cho biết bạn đang ở khoảng bao nhiêu điểm và nên bắt đầu từ đâu.</p>`}
       </div>`;
-    $("#t-start").onclick = start;
+    $$("[data-mode]").forEach((b) => (b.onclick = () => start(b.dataset.mode)));
   }
 
   window.addEventListener("hashchange", () => { if (!(location.hash || "").startsWith("#test")) WS.stopSeq(); });
