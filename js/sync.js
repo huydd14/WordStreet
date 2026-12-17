@@ -451,6 +451,23 @@
     return null;
   }
 
+  // ---------- Mỗi tài khoản 1 "ngăn" riêng trong máy ----------
+  // Đổi tài khoản trên cùng 1 máy: cất dữ liệu người cũ vào ngăn của họ, mở ngăn của người mới ra.
+  // Nhờ vậy không phải hỏi gì, mà dữ liệu chưa kịp đồng bộ (vd lúc mất mạng) cũng không mất.
+  const STASH_PREFIX = "wordstreet_stash_";
+  function stash(uid) {
+    try { localStorage.setItem(STASH_PREFIX + uid, JSON.stringify({ s: WS.S, base: loadBase() })); return true; }
+    catch (e) { return false; } // bộ nhớ đầy
+  }
+  function unstash(uid) {
+    try { const x = JSON.parse(localStorage.getItem(STASH_PREFIX + uid)); localStorage.removeItem(STASH_PREFIX + uid); return x && x.s ? x : null; }
+    catch (e) { return null; }
+  }
+  function clearStashes() {
+    try { Object.keys(localStorage).filter((k) => k.startsWith(STASH_PREFIX)).forEach((k) => localStorage.removeItem(k)); }
+    catch (e) { /* bỏ qua */ }
+  }
+
   // Vừa đăng nhập: quyết định dữ liệu đang có trong máy có được gộp vào tài khoản này không
   async function useAccount(user) {
     const S = WS.S;
@@ -458,9 +475,13 @@
     const nWords = (S.words || []).length;
     const hasData = nWords > 0 || ((S.streak && S.streak.count) || 0) > 0;
     const who = nameOf(user.email) || "tài khoản này";
-    let keepLocal = true;
-    if (owner && owner !== user.uid) {
-      // Máy dùng chung: dữ liệu trong máy là của người khác → KHÔNG trộn vào
+    let keepLocal = true, saved = null;
+    if (owner && owner !== user.uid && stash(owner)) {
+      // Máy dùng chung: dữ liệu trong máy là của người khác → cất vào ngăn của họ, lấy ngăn của mình ra (nếu có)
+      keepLocal = false;
+      saved = unstash(user.uid);
+    } else if (owner && owner !== user.uid) {
+      // Không cất được (bộ nhớ máy đầy) → hỏi trước khi thay dữ liệu
       const yes = await ask({
         title: "Máy này đang có dữ liệu của người khác",
         body: `<p>Dữ liệu học trong máy này thuộc về một tài khoản khác. Chuyển sang dữ liệu của <b>${esc(who)}</b>?</p>
@@ -477,11 +498,17 @@
                <p class="small muted">Chọn <b>Gộp vào</b> nếu đây là dữ liệu của bạn. Chọn <b>Không</b> nếu là của người khác: máy sẽ chỉ dùng dữ liệu của tài khoản.</p>`,
         ok: "Gộp vào tài khoản", cancel: "Không", locked: true
       }));
+    } else if (owner === user.uid) {
+      try { localStorage.removeItem(STASH_PREFIX + user.uid); } catch (e) { /* ngăn cũ (nếu sót) không cần nữa */ }
     }
     const c = { mode: "cloud", uid: user.uid, name: who, lastSync: 0 };
     clearTimeout(timer); timer = null;              // bỏ lượt đồng bộ GitHub đang hẹn (nếu có)
     try { localStorage.removeItem(BASE_KEY); } catch (e) { /* bỏ qua */ }
-    if (!keepLocal) {
+    if (!keepLocal && saved) {
+      // Đã từng học trên máy này → mở lại ngăn cũ, rồi đồng bộ bên dưới sẽ gộp với bản trên mạng
+      applying = true; WS.replaceState(saved.s); applying = false;
+      if (saved.base) saveBase(saved.base);
+    } else if (!keepLocal) {
       setStatus("busy");
       let remote;
       try { remote = await cloud.pull(c); }
@@ -554,7 +581,7 @@
     setConf(null);
     try { localStorage.removeItem(BASE_KEY); } catch (e) { /* bỏ qua */ }
     if (auth) await auth.signOut().catch(() => {});
-    if (wipe) { applying = true; WS.replaceState(null); applying = false; localStorage.removeItem(OWNER_KEY); }
+    if (wipe) { applying = true; WS.replaceState(null); applying = false; localStorage.removeItem(OWNER_KEY); clearStashes(); }
     setStatus("off"); WS.refresh();
     toast(wipe ? "Đã đăng xuất và xóa dữ liệu học khỏi máy này." : "Đã đăng xuất.");
   }
