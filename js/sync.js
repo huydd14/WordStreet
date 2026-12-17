@@ -241,16 +241,17 @@
     const b = $("#sync-btn");
     if (b) {
       b.dataset.state = s;
-      const c = conf();
-      // Có cài đăng nhập mà chưa đăng nhập → nút hiện chữ "Đăng nhập" cho dễ thấy
-      b.classList.toggle("login", !!FB && s === "off");
-      b.title = s === "off" ? (FB ? "Đăng nhập để học trên nhiều máy" : "Chưa bật đồng bộ giữa các máy")
-        : s === "busy" ? "Đang đồng bộ…"
-        : s === "error" ? "Lỗi đồng bộ: " + lastError
-        : (c && c.mode === "cloud" ? "Đã đăng nhập: " + (c.name || "") + " · đồng bộ" : "Đã đồng bộ")
-          + (c && c.lastSync ? " lúc " + new Date(c.lastSync).toLocaleTimeString("vi-VN") : "");
+      b.title = s === "off" ? "Chưa bật đồng bộ giữa các máy" : statusText();
     }
+    renderUser();   // avatar + tên ở góc trên (khi có cài đăng nhập)
     if ((location.hash || "").startsWith("#sync")) drawPage();
+  }
+
+  function statusText() {
+    const c = conf();
+    if (status === "busy") return "Đang đồng bộ…";
+    if (status === "error") return "Lỗi đồng bộ: " + lastError;
+    return c && c.lastSync ? "Đã đồng bộ lúc " + new Date(c.lastSync).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "Chưa đồng bộ";
   }
 
   async function syncNow(opts) {
@@ -331,79 +332,222 @@
     }
   }
 
+  // ---------- Popup (hộp thoại giữa màn hình) ----------
+  let modalEl = null, modalOnDismiss = null, modalLocked = false;
+  // locked = không cho đóng bằng phím Esc / bấm ra ngoài (dùng cho câu hỏi quan trọng, tránh lỡ tay)
+  function openModal(html, opts) {
+    opts = opts || {};
+    closeModal();
+    modalEl = document.createElement("div");
+    modalEl.className = "modal-backdrop";
+    modalEl.innerHTML = `<div class="modal ${opts.cls || ""}" role="dialog" aria-modal="true">${html}</div>`;
+    document.body.appendChild(modalEl);
+    modalOnDismiss = opts.onDismiss || null;
+    modalLocked = !!opts.locked;
+    modalEl.addEventListener("mousedown", (e) => { if (e.target === modalEl) dismissModal(); });
+    return modalEl.querySelector(".modal");
+  }
+  function closeModal() { if (modalEl) { modalEl.remove(); modalEl = null; modalOnDismiss = null; } }
+  function dismissModal() {           // người dùng tự đóng (Esc / bấm ra ngoài)
+    if (!modalEl || modalLocked) return;
+    const cb = modalOnDismiss;
+    closeModal();
+    if (cb) cb();
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && modalEl) { e.stopPropagation(); dismissModal(); }
+  }, true);
+
+  // Hỏi Có/Không bằng popup. Trả về: phần tử popup (nếu chọn Có, để đọc ô tick bên trong) hoặc false.
+  function ask(o) {
+    return new Promise((resolve) => {
+      const m = openModal(`
+        <h2 class="modal-title">${esc(o.title)}</h2>
+        <div class="modal-body">${o.body}</div>
+        <div class="modal-actions">
+          <button class="btn btn-ghost" type="button" data-no>${esc(o.cancel || "Hủy")}</button>
+          <button class="btn ${o.danger ? "btn-danger" : "btn-primary"}" type="button" data-yes>${esc(o.ok || "OK")}</button>
+        </div>`, { locked: o.locked, onDismiss: () => resolve(false) });
+      m.querySelector("[data-yes]").onclick = () => { closeModal(); resolve(m); };
+      m.querySelector("[data-no]").onclick = () => { closeModal(); resolve(false); };
+      m.querySelector("[data-yes]").focus();
+    });
+  }
+
   // ---------- Đăng nhập bằng tên + mật khẩu ----------
   // Tài khoản do chủ web tạo sẵn trong Firebase (Authentication → Users). Web KHÔNG cho tự đăng ký.
+  const SKIP_KEY = "wordstreet_login_skip";   // đã bấm "Để sau" → không tự bật popup đăng nhập nữa
   let signingIn = false;
-  const drawIfOpen = () => { if ((location.hash || "").startsWith("#sync")) drawPage(); };
   const toEmail = (u) => (u.includes("@") ? u : u + "@" + LOGIN_DOMAIN);
   const nameOf = (email) => String(email || "").replace("@" + LOGIN_DOMAIN, "");
 
+  function openLogin() {
+    if (!FB) return;
+    closeMenu();
+    const logo = ($(".brand-mark") || {}).innerHTML || "";
+    const m = openModal(`
+      <div class="login-head">
+        <span class="brand-mark login-logo" aria-hidden="true">${logo}</span>
+        <h2 class="modal-title">Đăng nhập WordStreet</h2>
+        <p class="small muted">Học trên điện thoại hay laptop đều giữ đúng tiến độ.</p>
+      </div>
+      <form class="login-form" id="lg-form" autocomplete="on" novalidate>
+        <label><span>Tên đăng nhập</span>
+          <input class="input" id="lg-user" name="username" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="vd: huy.dd" /></label>
+        <label><span>Mật khẩu</span>
+          <span class="pw-wrap"><input class="input" id="lg-pass" name="password" type="password" autocomplete="current-password" />
+          <button type="button" class="pw-eye" id="lg-eye">Hiện</button></span></label>
+        <p class="form-err hidden" id="lg-err" role="alert"></p>
+        <button class="btn btn-primary btn-block" id="lg-go" type="submit">Đăng nhập</button>
+      </form>
+      <button class="btn btn-ghost btn-block" id="lg-skip" type="button">Để sau, học không cần đăng nhập</button>
+      <p class="xs muted center login-foot">Chưa có tài khoản hoặc quên mật khẩu? Nhờ chủ web tạo / đặt lại giúp.<br>
+        <a href="#sync" id="lg-alt">Đồng bộ qua GitHub (cách cũ)</a></p>`, { cls: "modal-login", onDismiss: skipLogin });
+    loadFirebase().catch(() => {}); // tải sẵn thư viện trong lúc người dùng gõ
+    const user = m.querySelector("#lg-user"), pass = m.querySelector("#lg-pass");
+    const err = m.querySelector("#lg-err"), go = m.querySelector("#lg-go");
+    user.focus();
+    m.querySelector("#lg-eye").onclick = (e) => {
+      const show = pass.type === "password";
+      pass.type = show ? "text" : "password"; e.target.textContent = show ? "Ẩn" : "Hiện";
+    };
+    m.querySelector("#lg-skip").onclick = () => { closeModal(); skipLogin(); };
+    m.querySelector("#lg-alt").onclick = () => closeModal();
+    m.querySelector("#lg-form").onsubmit = async (e) => {
+      e.preventDefault();
+      err.classList.add("hidden");
+      go.disabled = true; go.textContent = "Đang đăng nhập…";
+      const msg = await signIn(user.value, pass.value);
+      if (msg && go.isConnected) {
+        err.textContent = msg; err.classList.remove("hidden");
+        go.disabled = false; go.textContent = "Đăng nhập";
+        pass.focus(); pass.select();
+      }
+    };
+  }
+  function skipLogin() {
+    try { localStorage.setItem(SKIP_KEY, "1"); } catch (e) { /* bỏ qua */ }
+    toast("Muốn đăng nhập lúc nào thì bấm nút “Đăng nhập” ở góc trên nhé.");
+  }
+
+  // Trả về câu báo lỗi (để hiện trong popup), hoặc null nếu đăng nhập được
   async function signIn(username, password) {
     username = String(username || "").trim().toLowerCase();
-    if (!username || !password) { toast("Nhập tên đăng nhập và mật khẩu nhé."); return; }
-    if (signingIn) return;
-    signingIn = true; drawIfOpen();
+    if (!username || !password) return "Nhập tên đăng nhập và mật khẩu nhé.";
+    if (signingIn) return null;
+    signingIn = true;
+    let user;
     try {
       await loadFirebase();
-      const res = await auth.signInWithEmailAndPassword(toEmail(username), password);
-      await useAccount(res.user);
+      user = (await auth.signInWithEmailAndPassword(toEmail(username), password)).user;
     } catch (e) {
-      toast("Đăng nhập lỗi: " + fbError(e));
-    } finally { signingIn = false; drawIfOpen(); }
+      signingIn = false;
+      return fbError(e);
+    }
+    closeModal();
+    try { await useAccount(user); }
+    catch (e) { toast("Đăng nhập lỗi: " + fbError(e)); }
+    finally { signingIn = false; renderUser(); }
+    return null;
   }
 
   // Vừa đăng nhập: quyết định dữ liệu đang có trong máy có được gộp vào tài khoản này không
   async function useAccount(user) {
     const S = WS.S;
     const owner = localStorage.getItem(OWNER_KEY);
-    const hasData = (S.words || []).length > 0 || ((S.streak && S.streak.count) || 0) > 0;
+    const nWords = (S.words || []).length;
+    const hasData = nWords > 0 || ((S.streak && S.streak.count) || 0) > 0;
     const who = nameOf(user.email) || "tài khoản này";
     let keepLocal = true;
     if (owner && owner !== user.uid) {
       // Máy dùng chung: dữ liệu trong máy là của người khác → KHÔNG trộn vào
-      if (!confirm(`Dữ liệu học trong máy này đang thuộc về MỘT TÀI KHOẢN KHÁC.\n\nOK: chuyển sang dữ liệu của "${who}" (dữ liệu cũ trong máy được thay thế, nó vẫn còn nguyên trên tài khoản kia).\nHủy: không đăng nhập.`)) {
-        await auth.signOut(); return;
-      }
+      const yes = await ask({
+        title: "Máy này đang có dữ liệu của người khác",
+        body: `<p>Dữ liệu học trong máy này thuộc về một tài khoản khác. Chuyển sang dữ liệu của <b>${esc(who)}</b>?</p>
+               <p class="small muted">Dữ liệu cũ trong máy sẽ được thay thế. Nó vẫn còn nguyên trên tài khoản kia.</p>`,
+        ok: "Chuyển sang tài khoản này", cancel: "Thôi, không đăng nhập", locked: true
+      });
+      if (!yes) { await auth.signOut(); toast("Đã hủy đăng nhập."); return; }
       keepLocal = false;
     } else if (!owner && hasData) {
       // Lần đầu đăng nhập trên máy đã học sẵn (vd máy của chủ web) → hỏi có đưa lên tài khoản không
-      keepLocal = confirm(`Máy này đang có sẵn dữ liệu học (${(S.words || []).length} từ). Đưa vào tài khoản "${who}"?\n\nOK: gộp vào tài khoản (chọn cái này nếu đây là dữ liệu CỦA BẠN).\nHủy: không gộp, chỉ dùng dữ liệu của tài khoản.`);
+      keepLocal = !!(await ask({
+        title: "Đưa dữ liệu đang có lên tài khoản?",
+        body: `<p>Máy này đang có sẵn <b>${nWords} từ</b> đã học. Gộp vào tài khoản <b>${esc(who)}</b>?</p>
+               <p class="small muted">Chọn <b>Gộp vào</b> nếu đây là dữ liệu của bạn. Chọn <b>Không</b> nếu là của người khác: máy sẽ chỉ dùng dữ liệu của tài khoản.</p>`,
+        ok: "Gộp vào tài khoản", cancel: "Không", locked: true
+      }));
     }
     const c = { mode: "cloud", uid: user.uid, name: who, lastSync: 0 };
+    clearTimeout(timer); timer = null;              // bỏ lượt đồng bộ GitHub đang hẹn (nếu có)
     try { localStorage.removeItem(BASE_KEY); } catch (e) { /* bỏ qua */ }
     if (!keepLocal) {
       setStatus("busy");
       let remote;
       try { remote = await cloud.pull(c); }
-      catch (e) { await auth.signOut(); setStatus("off"); toast("Đăng nhập lỗi: " + fbError(e)); return; }
+      catch (e) { await auth.signOut(); setStatus(conf() ? "ok" : "off"); toast("Đăng nhập lỗi: " + fbError(e)); return; }
       applying = true; WS.replaceState(remote); applying = false;
       if (remote) saveBase(remote);
     }
     setConf(c);
     localStorage.setItem(OWNER_KEY, c.uid);
+    try { localStorage.removeItem(SKIP_KEY); } catch (e) { /* bỏ qua */ }
     await syncNow({ render: false });
     WS.refresh();
     toast(status === "error" ? "Đã đăng nhập, nhưng đồng bộ lỗi: " + lastError : `Chào ${who}! Đã đăng nhập.`);
   }
 
-  async function changePassword() {
-    const oldPw = prompt("Nhập mật khẩu HIỆN TẠI:");
-    if (!oldPw) return;
-    const newPw = prompt("Nhập mật khẩu MỚI (ít nhất 6 ký tự):");
-    if (!newPw) return;
-    if (prompt("Nhập lại mật khẩu mới:") !== newPw) { toast("Hai lần nhập mật khẩu mới không giống nhau."); return; }
-    try {
-      await loadFirebase();
-      const u = auth.currentUser;
-      await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, oldPw));
-      await u.updatePassword(newPw);
-      toast("Đã đổi mật khẩu. Lần sau đăng nhập bằng mật khẩu mới nhé.");
-    } catch (e) { toast("Đổi mật khẩu lỗi: " + fbError(e)); }
+  function openChangePassword() {
+    closeMenu();
+    const m = openModal(`
+      <h2 class="modal-title">Đổi mật khẩu</h2>
+      <form class="login-form" id="pw-form" novalidate>
+        <label><span>Mật khẩu hiện tại</span><input class="input" id="pw-old" type="password" autocomplete="current-password" /></label>
+        <label><span>Mật khẩu mới <span class="muted">(ít nhất 6 ký tự)</span></span><input class="input" id="pw-new" type="password" autocomplete="new-password" /></label>
+        <label><span>Nhập lại mật khẩu mới</span><input class="input" id="pw-new2" type="password" autocomplete="new-password" /></label>
+        <p class="form-err hidden" id="pw-err" role="alert"></p>
+        <div class="modal-actions">
+          <button class="btn btn-ghost" type="button" id="pw-cancel">Hủy</button>
+          <button class="btn btn-primary" type="submit" id="pw-go">Đổi mật khẩu</button>
+        </div>
+      </form>`);
+    const $m = (s) => m.querySelector(s), err = $m("#pw-err"), go = $m("#pw-go");
+    const fail = (msg) => { err.textContent = msg; err.classList.remove("hidden"); go.disabled = false; go.textContent = "Đổi mật khẩu"; };
+    $m("#pw-old").focus();
+    $m("#pw-cancel").onclick = closeModal;
+    $m("#pw-form").onsubmit = async (e) => {
+      e.preventDefault();
+      const oldPw = $m("#pw-old").value, newPw = $m("#pw-new").value;
+      if (!oldPw || !newPw) return fail("Điền đủ các ô nhé.");
+      if (newPw.length < 6) return fail("Mật khẩu mới phải có ít nhất 6 ký tự.");
+      if (newPw !== $m("#pw-new2").value) return fail("Hai lần nhập mật khẩu mới không giống nhau.");
+      err.classList.add("hidden"); go.disabled = true; go.textContent = "Đang đổi…";
+      try {
+        await loadFirebase();
+        const u = auth.currentUser;
+        if (!u) return fail("Phiên đăng nhập đã hết, hãy đăng nhập lại.");
+        await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, oldPw));
+        await u.updatePassword(newPw);
+        closeModal();
+        toast("Đã đổi mật khẩu. Lần sau đăng nhập bằng mật khẩu mới nhé.");
+      } catch (e2) {
+        fail(["auth/invalid-credential", "auth/wrong-password", "auth/invalid-login-credentials"].includes(e2.code) ? "Mật khẩu hiện tại chưa đúng." : fbError(e2));
+      }
+    };
   }
 
   async function signOut() {
-    if (!confirm("Đăng xuất khỏi máy này?")) return;
-    const wipe = confirm("Xóa luôn dữ liệu học khỏi máy này?\n\nOK: xóa (nên chọn nếu đây là máy dùng chung). Dữ liệu vẫn còn trên tài khoản, đăng nhập lại là có.\nHủy: giữ lại trong máy.");
+    closeMenu();
+    const c = conf();
+    const m = await ask({
+      title: "Đăng xuất?",
+      body: `<p>Đăng xuất tài khoản <b>${esc((c && c.name) || "")}</b> khỏi máy này.</p>
+             <label class="check-row"><input type="checkbox" id="so-wipe" />
+               <span>Xóa luôn dữ liệu học khỏi máy này<br><span class="xs muted">Nên chọn nếu là máy dùng chung. Dữ liệu vẫn còn trên tài khoản, đăng nhập lại là có.</span></span></label>`,
+      ok: "Đăng xuất"
+    });
+    if (!m) return;
+    const wipe = m.querySelector("#so-wipe").checked;
     // Đẩy nốt phần vừa học lên tài khoản trước khi thoát
     for (let i = 0; busy && i < 50; i++) await new Promise((r) => setTimeout(r, 200));
     if (timer) await syncNow();
@@ -414,6 +558,68 @@
     setStatus("off"); WS.refresh();
     toast(wipe ? "Đã đăng xuất và xóa dữ liệu học khỏi máy này." : "Đã đăng xuất.");
   }
+
+  // ---------- Góc trên: nút Đăng nhập / avatar + tên + menu ----------
+  let menuOpen = false;
+  const AV_COLORS = ["#2f5d50", "#98580f", "#5b5fa8", "#a9544b", "#2a7b9b", "#86609a"];
+  const colorOf = (s) => AV_COLORS[[...String(s)].reduce((a, ch) => a + ch.charCodeAt(0), 0) % AV_COLORS.length];
+  const initials = (s) => String(s).split(/[._\-\s]+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase() || "?";
+  const avatar = (name, cls) => `<span class="avatar ${cls || ""}" style="background:${colorOf(name)}" aria-hidden="true">${esc(initials(name))}</span>`;
+
+  function closeMenu() {
+    if (!menuOpen) return;
+    menuOpen = false;
+    const menu = $("#ub-menu"), chip = $("#ub-chip");
+    if (menu) menu.classList.add("hidden");
+    if (chip) chip.setAttribute("aria-expanded", "false");
+  }
+  function renderUser() {
+    const box = $("#user-box"), btn = $("#sync-btn");
+    if (!box) return;
+    if (!FB) { box.classList.add("hidden"); if (btn) btn.classList.remove("hidden"); return; }
+    if (btn) btn.classList.add("hidden");   // có đăng nhập rồi thì nút đồng bộ GitHub cũ ẩn đi cho gọn
+    box.classList.remove("hidden");
+    const c = conf();
+    if (!c || c.mode !== "cloud") {
+      menuOpen = false;
+      box.innerHTML = `<button class="btn btn-primary btn-sm" id="ub-login" type="button">Đăng nhập</button>`;
+      $("#ub-login").onclick = openLogin;
+      return;
+    }
+    const name = c.name || "?";
+    box.innerHTML = `
+      <button class="user-chip" id="ub-chip" type="button" aria-haspopup="menu" aria-expanded="${menuOpen}" title="${esc(name)} · ${esc(statusText())}">
+        <span class="av-wrap">${avatar(name)}<span class="av-dot" data-state="${status}"></span></span>
+        <span class="user-name">${esc(name)}</span>
+        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <div class="user-menu ${menuOpen ? "" : "hidden"}" id="ub-menu" role="menu">
+        <div class="um-head">${avatar(name, "lg")}<div style="min-width:0"><b>${esc(name)}</b>
+          <div class="xs um-status" data-state="${status}">${esc(statusText())}</div></div></div>
+        <button class="um-item" type="button" role="menuitem" data-act="sync" ${status === "busy" ? "disabled" : ""}>Đồng bộ ngay</button>
+        <button class="um-item" type="button" role="menuitem" data-act="page">Thông tin tài khoản</button>
+        <button class="um-item" type="button" role="menuitem" data-act="pw">Đổi mật khẩu</button>
+        <button class="um-item danger" type="button" role="menuitem" data-act="out">Đăng xuất</button>
+      </div>`;
+    $("#ub-chip").onclick = (e) => {
+      e.stopPropagation();
+      menuOpen = !menuOpen;
+      $("#ub-menu").classList.toggle("hidden", !menuOpen);
+      $("#ub-chip").setAttribute("aria-expanded", String(menuOpen));
+    };
+    $("#ub-menu").onclick = (e) => {
+      const act = e.target.closest("[data-act]");
+      if (!act) return;
+      const a = act.dataset.act;
+      closeMenu();
+      if (a === "sync") syncNow({ render: safeToRender(), toast: true });
+      else if (a === "page") location.hash = "#sync";
+      else if (a === "pw") openChangePassword();
+      else if (a === "out") signOut();
+    };
+  }
+  document.addEventListener("click", (e) => { const box = $("#user-box"); if (menuOpen && box && !box.contains(e.target)) closeMenu(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && menuOpen) closeMenu(); });
 
   // ---------- Trang #sync ----------
   // Phần cài đồng bộ GitHub (cách cũ)
@@ -444,6 +650,7 @@
   }
   function bindGist() {
     const btn = $("#sy-connect"), inp = $("#sy-token");
+    if (!btn) return;
     btn.disabled = status === "busy";
     btn.onclick = () => connect(inp.value);
     inp.onkeydown = (e) => { if (e.key === "Enter") connect(inp.value); };
@@ -453,25 +660,16 @@
     const c = conf();
     const view = $("#view");
     if (!c && FB) {
-      const wait = status === "busy" || signingIn;
-      // Giữ lại tên đã gõ khi trang vẽ lại (vd lúc đang đăng nhập)
-      const oldUser = $("#sy-user") ? $("#sy-user").value : "";
       view.innerHTML = `
-        <div class="page-head"><div><h1>Đăng nhập</h1>
-          <p>Đăng nhập để học trên nhiều máy (điện thoại, laptop…) mà vẫn đúng tiến độ. Không đăng nhập vẫn học bình thường, chỉ là dữ liệu nằm riêng trong máy này.</p></div></div>
-        <form class="card stack login-card" id="sy-login" autocomplete="on">
-          <label class="small"><b>Tên đăng nhập</b>
-            <input class="input" id="sy-user" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="vd: huy" value="${esc(oldUser)}" ${wait ? "disabled" : ""} /></label>
-          <label class="small"><b>Mật khẩu</b>
-            <input class="input" id="sy-pass" name="password" type="password" autocomplete="current-password" ${wait ? "disabled" : ""} /></label>
-          <button class="btn btn-primary btn-login" type="submit" ${wait ? "disabled" : ""}>${wait ? "Đang đăng nhập…" : "Đăng nhập"}</button>
-          <p class="xs muted">Chưa có tài khoản hoặc quên mật khẩu? Nhờ chủ web tạo / đặt lại giúp. Mỗi tài khoản có kho học riêng, người khác không xem được.</p>
-        </form>
+        <div class="page-head"><div><h1>Tài khoản</h1>
+          <p>Bạn chưa đăng nhập. Không đăng nhập vẫn học bình thường, chỉ là dữ liệu nằm riêng trong máy này.</p></div></div>
+        <div class="card stack login-card">
+          <p>Đăng nhập để học trên nhiều máy (điện thoại, laptop…) mà vẫn giữ đúng tiến độ.</p>
+          <div><button class="btn btn-primary" id="sy-login" type="button">Đăng nhập</button></div>
+        </div>
         <details class="sync-alt"><summary>Cách khác: đồng bộ qua GitHub (dành cho dân kỹ thuật)</summary>${gistSetupHtml()}</details>`;
-      $("#sy-login").onsubmit = (e) => { e.preventDefault(); signIn($("#sy-user").value, $("#sy-pass").value); };
+      $("#sy-login").onclick = openLogin;
       bindGist();
-      if (!wait) (oldUser ? $("#sy-pass") : $("#sy-user")).focus();
-      loadFirebase().catch(() => {}); // tải sẵn thư viện cho lúc bấm Đăng nhập được nhanh
       return;
     }
     if (!c) {
@@ -487,7 +685,7 @@
     const label = status === "busy" ? "Đang đồng bộ…" : status === "error" ? "Lỗi: " + esc(lastError)
       : c.lastSync ? "Đồng bộ lần cuối lúc " + new Date(c.lastSync).toLocaleString("vi-VN") : "Chưa đồng bộ";
     const account = isCloud
-      ? `Tài khoản: <b>${esc(c.name || "")}</b>`
+      ? `<span class="row" style="gap:8px">${avatar(c.name || "?")}<span>Tài khoản: <b>${esc(c.name || "")}</b></span></span>`
       : `Tài khoản GitHub: <b>${esc(c.login || "")}</b> · <a href="https://gist.github.com/${esc(c.gistId)}" target="_blank" rel="noopener">xem gist dữ liệu ↗</a>`;
     view.innerHTML = `
       <div class="page-head"><div><h1>${isCloud ? "Tài khoản" : "Đồng bộ giữa các máy"}</h1>
@@ -497,14 +695,15 @@
           <span class="sync-big-dot"></span>
           <div style="flex:1;min-width:0">
             <b>${label}</b>
-            <p class="small muted" style="margin-top:4px">${account}</p>
-            <p class="small muted">Trong máy này: ${S.words.length} từ · ${Object.keys(S.articlesDone || {}).length} bài đã đọc · chuỗi ${(S.streak && S.streak.count) || 0} ngày</p>
+            <div class="small muted" style="margin-top:8px">${account}</div>
+            <p class="small muted" style="margin-top:6px">Trong máy này: ${S.words.length} từ · ${Object.keys(S.articlesDone || {}).length} bài đã đọc · chuỗi ${(S.streak && S.streak.count) || 0} ngày</p>
           </div>
         </div>
         <div class="row" style="margin-top:16px;flex-wrap:wrap">
           <button class="btn btn-primary" id="sy-now" ${status === "busy" ? "disabled" : ""}>Đồng bộ ngay</button>
           ${isCloud ? `<button class="btn" id="sy-pw">Đổi mật khẩu</button>` : ""}
           <button class="btn btn-ghost" id="sy-off">${isCloud ? "Đăng xuất" : "Ngắt kết nối trên máy này"}</button>
+          ${!isCloud && FB ? `<button class="btn" id="sy-login">Chuyển sang đăng nhập tài khoản</button>` : ""}
         </div>
       </div>
       <div class="card flat sync-note small">
@@ -513,9 +712,10 @@
           : "💡 Mỗi lần đồng bộ, GitHub giữ lại 1 phiên bản cũ của gist (tab <i>Revisions</i>), lỡ có gì vẫn xem lại được. Ngắt kết nối chỉ xóa mã trên máy này, dữ liệu học trong máy và trên GitHub vẫn còn nguyên."}
       </div>`;
     $("#sy-now").onclick = () => syncNow({ render: false, toast: true });
-    if (isCloud) $("#sy-pw").onclick = changePassword;
-    $("#sy-off").onclick = isCloud ? signOut : () => {
-      if (!confirm("Ngắt đồng bộ trên máy này? (Dữ liệu không bị xóa.)")) return;
+    if (isCloud) $("#sy-pw").onclick = openChangePassword;
+    if ($("#sy-login")) $("#sy-login").onclick = openLogin;
+    $("#sy-off").onclick = isCloud ? signOut : async () => {
+      if (!(await ask({ title: "Ngắt đồng bộ GitHub?", body: "<p>Chỉ ngắt trên máy này. Dữ liệu học trong máy và trên GitHub vẫn còn nguyên.</p>", ok: "Ngắt kết nối" }))) return;
       setConf(null); try { localStorage.removeItem(BASE_KEY); } catch (e) { /* bỏ qua */ }
       setStatus("off"); drawPage();
     };
@@ -528,11 +728,20 @@
   // ---------- Mở web ----------
   const c0 = conf();
   setStatus(c0 ? "ok" : "off");
+  // Có cài đăng nhập mà chưa đăng nhập (và chưa từng bấm "Để sau") → tự bật popup đăng nhập
+  const maybeAskLogin = () => {
+    let skipped = false; try { skipped = !!localStorage.getItem(SKIP_KEY); } catch (e) { /* bỏ qua */ }
+    const c = conf();
+    if (FB && !skipped && (!c || c.mode !== "cloud") && !modalEl) setTimeout(openLogin, 500);
+  };
   if (c0 && c0.mode === "cloud") {
     if (!FB) { setConf(null); setStatus("off"); }            // đã gỡ cấu hình Firebase
     else loadFirebase().then(() => {
       if (auth.currentUser && auth.currentUser.uid === c0.uid) syncNow({ render: safeToRender() });
-      else { setConf(null); setStatus("off"); toast("Phiên đăng nhập đã hết, bấm “Đăng nhập” để vào lại nhé."); }
+      else { setConf(null); setStatus("off"); toast("Phiên đăng nhập đã hết, đăng nhập lại nhé."); setTimeout(openLogin, 500); }
     }, (e) => setStatus("error", fbError(e)));
-  } else if (c0) setTimeout(() => syncNow({ render: safeToRender() }), 300);
+  } else {
+    if (c0) setTimeout(() => syncNow({ render: safeToRender() }), 300);
+    maybeAskLogin();
+  }
 })();
