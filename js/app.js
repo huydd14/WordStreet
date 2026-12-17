@@ -111,13 +111,14 @@
       { id: "quiz", label: "Part 5" },
       { id: "part6", label: "Part 6" },
       { id: "test", label: "Thi thử" },
+      { id: "ets", label: "Đề ETS" },
       { id: "mistakes", label: "Sổ câu sai", badge: "mistakes" }
     ]
   };
   // trang → mục menu chứa nó
-  const GROUP_OF = { learn: "vocab", review: "vocab", glossary: "vocab", words: "vocab", listen: "listen", part2: "listen", part34: "listen", quiz: "quiz", part6: "quiz", test: "quiz", mistakes: "quiz", read: "read", today: "today" };
+  const GROUP_OF = { learn: "vocab", review: "vocab", glossary: "vocab", words: "vocab", listen: "listen", part2: "listen", part34: "listen", quiz: "quiz", part6: "quiz", test: "quiz", ets: "quiz", mistakes: "quiz", read: "read", today: "today" };
   // Trang nằm ở file riêng (đăng ký qua WS.registerPage) → tên file, để báo lỗi rõ nếu file không chạy
-  const MODULE_FILE = { learn: "js/learn.js", listen: "js/listen.js", part2: "js/part2.js", part34: "js/part34.js", part6: "js/part6.js", test: "js/test.js", sync: "js/sync.js" };
+  const MODULE_FILE = { learn: "js/learn.js", listen: "js/listen.js", part2: "js/part2.js", part34: "js/part34.js", part6: "js/part6.js", test: "js/test.js", ets: "js/ets.js", sync: "js/sync.js" };
   let pageLoaded = false;
   window.addEventListener("load", () => {
     pageLoaded = true;

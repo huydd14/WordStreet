@@ -921,3 +921,54 @@ mark.hl { background: linear-gradient(transparent 56%, var(--marker) 56%); color
   .toast { bottom: calc(var(--nav-h) + 16px); }
   .banner { width: calc(100% - 32px); }
 }
+
+/* ============================================================
+   ĐỀ ETS TRÊN MÁY (js/ets.js): xem đề bên trái, phiếu tô đáp án bên phải
+   ============================================================ */
+.ets-set { margin-top: 24px; }
+.ets-set-title { font-family: var(--serif); font-size: 21px; font-weight: 600; margin: 0 0 8px; }
+.ets-tests { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.ets-flags { margin-top: 4px; }
+.ets-last { font-size: 12px; color: var(--primary); font-weight: 600; }
+.ets-resume { gap: 10px; margin-bottom: 6px; border-color: var(--primary-line); background: var(--primary-soft); }
+
+.ets-exam { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; height: calc(100vh - 150px); min-height: 520px; }
+.ets-paper, .ets-side { display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
+.ets-paper iframe { flex: 1; width: 100%; border: 0; background: #525659; }
+.ets-tabs { display: flex; border-bottom: 1px solid var(--line); }
+.ets-tabs button { flex: 1; padding: 10px; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13.5px; cursor: pointer; }
+.ets-tabs button.on { color: var(--primary); font-weight: 600; box-shadow: inset 0 -2px var(--primary); }
+.ets-head { padding: 12px; border-bottom: 1px solid var(--line); }
+.ets-head audio { width: 100%; height: 38px; margin-top: 10px; }
+.ets-timer { font-weight: 700; font-variant-numeric: tabular-nums; }
+.ets-timer.low { color: var(--danger); }
+.ets-warn { margin: 10px 0 0; color: var(--gold); }
+.ets-sheet { flex: 1; overflow: auto; padding: 0 12px 16px; }
+.ets-part-h { position: sticky; top: 0; z-index: 1; padding: 10px 0 6px; background: var(--surface); font-size: 13px; font-weight: 700; }
+.ets-q { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
+.ets-qn { width: 34px; margin-right: 4px; text-align: right; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.ets-b {
+  width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line-strong); background: transparent;
+  color: var(--ink-2); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: background .1s, border-color .1s;
+}
+.ets-b:hover { border-color: var(--primary); }
+.ets-b.on { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+
+.ets-scores { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.ets-score .k { color: var(--muted); font-size: 13px; }
+.ets-score .v { font-family: var(--serif); font-size: 40px; font-weight: 600; line-height: 1.2; }
+.ets-score.total .v { color: var(--primary); }
+.ets-parts { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; color: var(--ink-2); font-size: 12px; }
+.ets-review .ets-part { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 2px 10px; margin-bottom: 8px; }
+.ets-review .ets-part-h { grid-column: 1 / -1; position: static; }
+.ets-r { display: flex; gap: 6px; align-items: center; padding: 3px 6px; border-radius: 6px; font-size: 13px; }
+.ets-r .ets-qn { width: 28px; margin: 0; }
+.ets-r.no { background: var(--danger-soft); }
+.ets-r.no > span:nth-child(2) { color: var(--danger); text-decoration: line-through; }
+.ets-k { color: var(--success); font-weight: 700; }
+.only-wrong .ets-r.ok { display: none; }
+@media (max-width: 760px) {
+  .ets-exam { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .ets-paper { height: 60vh; }
+  .ets-side { max-height: 80vh; }
+}

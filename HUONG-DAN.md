@@ -143,3 +143,31 @@ Máy bạn đang có sẵn kho từ đã học. Khi đăng nhập, web sẽ hỏ
 
 ### Gửi cho người dùng mới (không cần biết gì về code)
 > Mở link **https://huydd14.github.io/WordStreet/** → bấm nút **Đăng nhập** ở góc trên → gõ tên và mật khẩu (mình gửi riêng) → **Đăng nhập**. Xong! Điện thoại hay laptop cứ đăng nhập cùng tên là thấy đúng tiến độ. Vào trang Tài khoản để tự đổi mật khẩu. Trên điện thoại, chọn "Thêm vào Màn hình chính" để mở như một app.
+
+---
+
+## Phần 5: Làm đề ETS trên máy (chỉ chạy trên laptop, không đưa lên mạng)
+
+Đề ETS (PDF + mp3 + đáp án) có bản quyền, nên **chỉ để trong thư mục `private/` trên máy**, không bao giờ đẩy lên GitHub (file `.gitignore` đã chặn sẵn thư mục này).
+
+### Cách mở
+1. Bấm đúp file **`Chay WordStreet tren may.cmd`** trong thư mục WordStreet.
+2. Một cửa sổ đen hiện ra, trình duyệt tự mở `http://localhost:8765/#ets`. **Đừng tắt cửa sổ đen** trong lúc học.
+3. Đăng nhập tài khoản của mình như trên web. Điểm thi ETS lưu theo tài khoản và tự đồng bộ, nên 2 người không bị lẫn kết quả của nhau.
+4. Học xong thì đóng cửa sổ đen.
+
+> Nếu Windows hỏi "Windows protected your PC" thì bấm *More info → Run anyway*.
+
+### Làm đề
+- Chọn **Nghe** (45 phút), **Đọc** (75 phút) hoặc **Cả đề** (120 phút).
+- Đề hiện bên trái, phiếu tô đáp án ở bên phải. Hết giờ thì web tự nộp bài.
+- Đang làm dở mà lỡ tắt máy thì lần sau mở lại vẫn còn bài làm.
+- Nộp xong sẽ thấy điểm quy đổi (ước lượng), số câu đúng từng Part và đáp án từng câu.
+
+### Đưa cho người thứ 2 dùng trên laptop riêng
+Chép **nguyên thư mục WordStreet** (gồm cả `private/`) sang laptop kia bằng USB hoặc Google Drive, rồi bấm đúp file `.cmd` như trên. Mỗi người đăng nhập tài khoản của mình.
+
+### Thêm bộ đề mới (vd ETS 2024)
+1. Giải nén vào `private/ets/ETS 2024/`.
+2. Mở `private/ets/ets-data.js`, chép một khối bộ đề có sẵn (vd khối `ets2023`), đổi `id`, `name`, đường dẫn file PDF/mp3 và chuỗi đáp án 100 ký tự cho mỗi phần.
+   Hoặc nhờ Claude làm giúp: "thêm bộ ETS 2024 vào trang Đề ETS".

@@ -229,6 +229,14 @@
       const h = {}; hr.concat(hl).forEach((x) => (h[[x.date, x.source, x.avg, x.n].join("|")] = x));
       m.listen = Object.assign({}, clone(remote.listen || {}), clone(local.listen || {}), { history: Object.values(h).slice(-60) });
     }
+    // Đề ETS: gộp các lần làm bài của 2 bên theo thời điểm nộp (mỗi đề giữ 5 lần gần nhất)
+    if (local.ets || remote.ets) {
+      m.ets = {};
+      new Set(Object.keys(local.ets || {}).concat(Object.keys(remote.ets || {}))).forEach((k) => {
+        const byT = {}; ((remote.ets || {})[k] || []).concat((local.ets || {})[k] || []).forEach((x) => (byT[x.t] = x));
+        m.ets[k] = Object.values(byT).sort((a, b) => a.t - b.t).slice(-5);
+      });
+    }
     m.lastBackup = Math.max(local.lastBackup || 0, remote.lastBackup || 0);
     return m;
   }
