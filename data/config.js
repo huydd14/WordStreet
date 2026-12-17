@@ -46,6 +46,25 @@ window.WS_TOEIC_TOPICS = [
   { id: "t-contract", name: "Hợp đồng & công nghệ", en: "Contracts & IT",          color: "#5a6478" }
 ];
 
+// ĐĂNG NHẬP BẰNG TÊN + MẬT KHẨU (Firebase) — xem HUONG-DAN.md, Phần 4.
+// Chưa cài thì để null: web vẫn chạy bình thường, chỉ không hiện nút "Đăng nhập".
+// Cài xong thì thay null bằng đoạn firebaseConfig copy từ Firebase, ví dụ:
+// window.WS_FIREBASE = {
+//   apiKey: "AIza...",
+//   authDomain: "wordstreet-xxxx.firebaseapp.com",
+//   projectId: "wordstreet-xxxx",
+//   appId: "1:123:web:abc"
+// };
+// (apiKey của Firebase để công khai được, không phải mật khẩu. Dữ liệu được bảo vệ bằng "Rules" trong Firestore.)
+window.WS_FIREBASE = {
+  apiKey: "AIzaSyCgsGvjuyQ4K43LuihwnUd6YpLmqC5qhhY",
+  authDomain: "wordstreet.firebaseapp.com",
+  projectId: "wordstreet",
+  storageBucket: "wordstreet.firebasestorage.app",
+  messagingSenderId: "931139906589",
+  appId: "1:931139906589:web:880c30c5d42f4004b2aaf4"
+};
+
 // Chủ đề bộ TỪ VỰNG MỞ RỘNG (dữ liệu trong data/toeic-extra-1.js ... -4.js)
 window.WS_TOEIC_EXTRA_TOPICS = [
   { id: "x-p56",      name: "Part 5&6 thiết yếu",        en: "Part 5&6 Essentials",      color: "#2c5a94" },

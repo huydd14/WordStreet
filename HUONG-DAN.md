@@ -63,3 +63,83 @@ Bạn **không cần cài bất kỳ phần mềm gì** trên máy:
 - Toàn bộ từ bạn lưu và tiến độ ôn SRS nằm trong trình duyệt của thiết bị bạn đang dùng.
 - Mỗi tuần 1 lần (hoặc trước khi đổi máy / xóa lịch sử trình duyệt), vào mục **Từ của tôi** → bấm **`Tải backup`** để lưu 1 file `.json` về máy/Google Drive.
 - Khi cần khôi phục hoặc chép sang máy khác: vào **Từ của tôi** → bấm **`Nhập backup`** → chọn file `.json` đó.
+
+---
+
+## Phần 4: Bật đăng nhập bằng tên + mật khẩu (làm 1 lần, ~15 phút)
+
+Sau khi làm xong, web có nút **Đăng nhập** ở góc trên. Gõ tên + mật khẩu là học được trên mọi máy (điện thoại, laptop) mà vẫn liền tiến độ. Dữ liệu học của mọi người nằm chung **một chỗ** trên Firebase (máy chủ miễn phí của Google), nhưng mỗi tài khoản một ngăn riêng, không ai xem được của ai.
+
+- Chỉ **bạn** cần Gmail để tạo Firebase. Người dùng khác **không cần** Gmail, chỉ cần tên + mật khẩu do bạn tạo.
+- Web **không có nút đăng ký**: chỉ những tài khoản bạn tạo mới vào được.
+- Miễn phí, không cần thẻ ngân hàng.
+
+### Bước 1: Tạo dự án Firebase
+1. Vào **https://console.firebase.google.com** và đăng nhập bằng Gmail của bạn.
+2. Bấm **Create a project** (hoặc **Add project**) → đặt tên `wordstreet` → **Continue**.
+3. Màn hình hỏi **Google Analytics**: tắt đi (không cần) → **Create project** → đợi xong bấm **Continue**.
+
+### Bước 2: Bật đăng nhập bằng mật khẩu
+1. Cột bên trái: **Build** (hoặc **Security**) → **Authentication** → bấm **Get started**.
+2. Tab **Sign-in method** → chọn **Email/Password** → gạt nút **Enable** ở dòng đầu (dòng *Email link* để tắt) → **Save**.
+3. Tab **Settings** → **User actions** → **bỏ tick** ô **Enable create (sign-up)** → **Save**. Bước này để người lạ không tự tạo tài khoản được.
+4. Vẫn tab **Settings** → **Authorized domains**: kiểm tra đã có `huydd14.github.io`, chưa có thì bấm **Add domain** để thêm.
+
+### Bước 3: Tạo tài khoản cho 2 người
+1. Tab **Users** → **Add user**.
+2. Ô **Email**: gõ **tên đăng nhập + `@wordstreet.local`**. Ví dụ muốn đăng nhập bằng tên `huy` thì gõ `huy@wordstreet.local`.
+   - Tên chỉ dùng chữ **không dấu**, số, dấu chấm hoặc gạch (vd `huy`, `bo.iu`, `thu_th`).
+   - Trên web chỉ cần gõ `huy`, phần `@wordstreet.local` web tự thêm.
+3. Ô **Password**: đặt mật khẩu, ít nhất 6 ký tự → **Add user**.
+4. Làm lại lần nữa để tạo tài khoản cho bồ.
+
+> 📝 **Ghi mật khẩu lại cẩn thận.** Vì dùng đuôi `@wordstreet.local` (không phải email thật) nên nút *Reset password* của Firebase không gửi thư được. Sau khi đăng nhập, mỗi người tự **Đổi mật khẩu** được trong trang Tài khoản. Lỡ quên thì báo Claude: tạo lại tài khoản rồi chuyển dữ liệu học sang, không mất gì.
+
+### Bước 4: Tạo kho dữ liệu (Firestore)
+1. Cột bên trái: **Build** (hoặc **Databases & Storage**) → **Firestore Database** → **Create database**.
+2. **Location**: chọn `asia-southeast1 (Singapore)` (gần Việt Nam nhất) → **Next**.
+3. Chọn **Start in production mode** → **Create**.
+4. Khi tạo xong, bấm tab **Rules**, **xóa hết** nội dung trong khung rồi dán đoạn dưới vào, sau đó bấm **Publish**:
+
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Mỗi người chỉ đọc/ghi được dữ liệu học của CHÍNH MÌNH
+    match /users/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+      match /parts/{part} {
+        allow read, write: if request.auth != null && request.auth.uid == uid;
+      }
+    }
+  }
+}
+```
+
+### Bước 5: Lấy đoạn cấu hình, dán vào web
+1. Bấm biểu tượng **bánh răng ⚙️** cạnh chữ *Project Overview* → **Project settings**.
+2. Kéo xuống phần **Your apps** → bấm biểu tượng **`</>`** (Web).
+3. **App nickname**: gõ `WordStreet`. **Không** tick ô *Firebase Hosting* → bấm **Register app**.
+4. Màn hình hiện một đoạn code có `const firebaseConfig = { ... }`. Copy phần **trong dấu ngoặc nhọn** `{ ... }`.
+5. Mở file `data/config.js`, tìm dòng `window.WS_FIREBASE = null;` rồi thay `null` bằng đoạn vừa copy, ví dụ:
+
+```js
+window.WS_FIREBASE = {
+  apiKey: "AIza...",
+  authDomain: "wordstreet-xxxx.firebaseapp.com",
+  projectId: "wordstreet-xxxx",
+  storageBucket: "wordstreet-xxxx.firebasestorage.app",
+  messagingSenderId: "123456789",
+  appId: "1:123456789:web:abcdef"
+};
+```
+
+6. Lưu file rồi `git commit` + `git push` (hoặc nhờ Claude đẩy lên giúp). Đợi 1–2 phút là web có nút **Đăng nhập**.
+
+> 🔒 **apiKey không phải mật khẩu**, để công khai trên GitHub được. Thứ bảo vệ dữ liệu là đoạn **Rules** ở Bước 4 và việc **tắt sign-up** ở Bước 2, nên nhớ làm đủ nhé.
+
+### Lần đầu bạn (chủ web) đăng nhập
+Máy bạn đang có sẵn kho từ đã học. Khi đăng nhập, web sẽ hỏi *"Máy này đang có sẵn dữ liệu học… Đưa vào tài khoản?"* → bấm **OK** để chuyển hết lên tài khoản, không mất từ nào. Sang máy khác thì cứ đăng nhập cùng tên.
+
+### Gửi cho người dùng mới (không cần biết gì về code)
+> Mở link **https://huydd14.github.io/WordStreet/** → bấm nút **Đăng nhập** ở góc trên → gõ tên và mật khẩu (mình gửi riêng) → **Đăng nhập**. Xong! Điện thoại hay laptop cứ đăng nhập cùng tên là thấy đúng tiến độ. Vào trang Tài khoản để tự đổi mật khẩu. Trên điện thoại, chọn "Thêm vào Màn hình chính" để mở như một app.

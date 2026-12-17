@@ -1649,6 +1649,8 @@
     $, $$, esc, shuffle, todayStr, toast, ICONS,
     get S() { return S; },                 // dữ liệu học của bạn (luôn lấy bản mới nhất)
     save, bump, ensureDay,
+    // Thay TOÀN BỘ dữ liệu học trong máy (data rỗng = về trắng). Dùng khi đổi tài khoản / đăng xuất máy dùng chung.
+    replaceState(data) { S = Object.assign(defaultState(), data ? JSON.parse(JSON.stringify(data)) : {}); ensureDay(); save(); },
     speakText, translateVi, openLookup, findWord, splitSentences,
     speak, highlight, topicOf, addWord, termToWord, schedule, DAY, termRegex, findTerm, stemCandidates, closeSheet,
     dueWords, REVIEW_CAP, noteMistake, openMistakes, isLearned, updateBadges, speakSeq, stopSeq, voiceFor, questionHtml, bindQuestions,
