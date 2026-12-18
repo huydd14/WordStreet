@@ -19,8 +19,9 @@ window.WS_CONFIG = {
   accent: "en-US",          // giọng đọc mặc định: "en-US" (Mỹ) hoặc "en-GB" (Anh)
   backupReminderDays: 7,    // nhắc tải file backup sau mỗi 7 ngày
 
-  // (Tùy chọn) Mã Gemini API miễn phí từ https://aistudio.google.com/apikey
-  // Điền vào đây nếu muốn mọi máy dùng chung đều chat được với Gemini AI ngay mà không cần nhập lại
+  // (Chỉ dùng khi chạy offline trên máy cá nhân; KHÔNG điền key thật vào đây nếu push lên GitHub công khai
+  //  vì Google sẽ tự khóa key lộ công khai. Thay vào đó hãy dán trong nút "Kết nối Gemini" trên web —
+  //  khóa sẽ tự đồng bộ riêng tư & an toàn theo tài khoản Firebase của bạn!)
   geminiKey: ""
 };
 

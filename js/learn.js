@@ -295,7 +295,7 @@
     const s = ses, total = s.right + s.wrong;
     const acc = total ? Math.round((s.right / total) * 100) : 100;
     $("#view").innerHTML = `<div class="learn"><div class="card ln-card ln-done fade-in">
-      <div class="rv-done-ico" id="ln-done-ico">${ICONS.check}</div>
+      <img src="icons/ai-mascot.png" alt="" class="ai-done-mascot" id="ln-done-ico" />
       <h2>Xong bài học!</h2>
       <p class="muted">${s.words.length} từ mới · trả lời đúng ${acc}% · các từ này sẽ hiện trong <b>Ôn tập</b> từ ngày mai.</p>
       <div class="ln-result">

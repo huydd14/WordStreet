@@ -7,7 +7,7 @@
    - Mất mạng: lấy bản đã lưu ra dùng.
    Chỉ lưu file của chính web này. Tra từ, dịch, đồng bộ GitHub vẫn cần mạng.
    ============================================================ */
-const CACHE = "wordstreet-v5";
+const CACHE = "wordstreet-v6";
 const SHELL = [
   "./", "index.html", "css/style.css", "manifest.webmanifest",
   "js/app.js", "js/listen.js", "js/learn.js", "js/part2.js", "js/part34.js", "js/part6.js", "js/test.js", "js/ets.js", "js/sync.js", "js/quicknote.js", "js/ai.js",
@@ -15,7 +15,7 @@ const SHELL = [
   "data/toeic-extra-1.js", "data/toeic-extra-2.js", "data/toeic-extra-3.js", "data/toeic-extra-4.js",
   "data/phrases.js", "data/toeic-reading.js", "data/toeic-quiz.js", "data/toeic-quiz-2.js", "data/articles.js", "data/quiz.js",
   "data/toeic-part2.js", "data/toeic-part34.js", "data/toeic-part6.js", "data/toeic-mock.js",
-  "icons/icon-192.png", "icons/icon-512.png"
+  "icons/icon-192.png", "icons/icon-512.png", "icons/ai-mascot.png", "icons/ai-avatar.png"
 ];
 
 self.addEventListener("install", (e) => {

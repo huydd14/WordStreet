@@ -237,6 +237,20 @@
         m.ets[k] = Object.values(byT).sort((a, b) => a.t - b.t).slice(-5);
       });
     }
+    // Khóa Gemini AI cá nhân: lấy bản được cập nhật mới hơn (đồng bộ an toàn trong kho riêng của tài khoản)
+    if (local.gemini || remote.gemini) {
+      const gl = local.gemini || { mod: 0 }, gr = remote.gemini || { mod: 0 };
+      m.gemini = (gl.mod || 0) >= (gr.mod || 0) ? clone(gl) : clone(gr);
+    }
+    // Tính cách / phong cách học & đích điểm dự thi cá nhân (mỗi tài khoản 1 lộ trình riêng)
+    if (local.persona || remote.persona) {
+      const pl = local.persona || { mod: 0 }, pr = remote.persona || { mod: 0 };
+      m.persona = (pl.mod || 0) >= (pr.mod || 0) ? clone(pl) : clone(pr);
+    }
+    if (local.goalPlan || remote.goalPlan) {
+      const gl = local.goalPlan || { mod: 0 }, gr = remote.goalPlan || { mod: 0 };
+      m.goalPlan = (gl.mod || 0) >= (gr.mod || 0) ? clone(gl) : clone(gr);
+    }
     m.lastBackup = Math.max(local.lastBackup || 0, remote.lastBackup || 0);
     return m;
   }
@@ -596,7 +610,14 @@
 
   // ---------- Góc trên: nút Đăng nhập / avatar + tên + menu ----------
   let menuOpen = false;
-  const AV_COLORS = ["#2f5d50", "#98580f", "#5b5fa8", "#a9544b", "#2a7b9b", "#86609a"];
+  const AV_COLORS = [
+    "linear-gradient(135deg, #E58564, #C96442)",
+    "linear-gradient(135deg, #E8879B, #C75670)",
+    "linear-gradient(135deg, #E6A15C, #BA6D25)",
+    "linear-gradient(135deg, #D97757, #9E472A)",
+    "linear-gradient(135deg, #9B7EDE, #6D52B8)",
+    "linear-gradient(135deg, #64A1E8, #3D73B8)"
+  ];
   const colorOf = (s) => AV_COLORS[[...String(s)].reduce((a, ch) => a + ch.charCodeAt(0), 0) % AV_COLORS.length];
   const initials = (s) => String(s).split(/[._\-\s]+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase() || "?";
   const avatar = (name, cls) => `<span class="avatar ${cls || ""}" style="background:${colorOf(name)}" aria-hidden="true">${esc(initials(name))}</span>`;

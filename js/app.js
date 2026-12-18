@@ -696,56 +696,364 @@
   }
 
   // ---------------------------------------------------------
-  // 7. Trang "Hôm nay"
+  // 7. Trang "Hôm nay" & Lộ trình Tự động hóa theo Tính cách
   // ---------------------------------------------------------
   // "Đã học" = đã qua bài học hoặc đã ôn ít nhất 1 lần (chỉ bấm "+ Lưu" thì chưa tính)
   function isLearned(w) { return !!(w.srs && (w.srs.last || w.srs.reps > 0)); }
 
+  const PERSONAS = {
+    chill: {
+      id: "chill", icon: "🌿", short: "Chill", name: "🌿 Chill & Bền bỉ",
+      mins: "~15 phút/ngày",
+      desc: "Chậm mà chắc, không áp lực — mỗi ngày gom 5 từ sâu + nghe đọc nhẹ nhàng, hợp người bận hoặc dễ ngợp.",
+      goals: { newWords: 5, reviews: 15, quiz: 5, listen: 5, articles: 1 },
+      learnSize: 5
+    },
+    hunter: {
+      id: "hunter", icon: "🎯", short: "Săn điểm", name: "🎯 Thực chiến Săn Điểm",
+      mins: "~30 phút/ngày",
+      desc: "Học qua thực chiến làm đề & diệt lỗi sai — thấy tỷ lệ đúng nhích lên mỗi ngày là có động lực.",
+      goals: { newWords: 10, reviews: 20, quiz: 15, listen: 10, articles: 1 },
+      learnSize: 10
+    },
+    immersion: {
+      id: "immersion", icon: "🎧", short: "Phản xạ", name: "🎧 Phản xạ Nghe & Ngữ cảnh",
+      mins: "~25 phút/ngày",
+      desc: "Ghét học vẹt công thức — ưu tiên ngấm tiếng Anh tự nhiên qua tai nghe Part 2–4 và bài đọc song ngữ.",
+      goals: { newWords: 5, reviews: 15, quiz: 5, listen: 15, articles: 2 },
+      learnSize: 5
+    },
+    sprint: {
+      id: "sprint", icon: "⚡", short: "Tốc chiến", name: "⚡ Tốc chiến Nước rút",
+      mins: "~45 phút/ngày",
+      desc: "Cường độ cao, bứt tốc nhanh — phủ thần tốc từ vựng cốt lõi và luyện đề dày mỗi ngày.",
+      goals: { newWords: 15, reviews: 30, quiz: 20, listen: 15, articles: 2 },
+      learnSize: 15
+    }
+  };
+
+  let personaQuizOpen = false, pqStep1 = null;
+  let goalEditOpen = false, draftTargetScore = null, draftExamDate = null;
+
+  // Tự động đoán tính cách học dựa trên lịch sử thao tác thực tế khi người dùng để chế độ "Tự động"
+  function detectPersonaId() {
+    const qs = Object.values(S.quizStats || {}).reduce((a, x) => a + (x.t || 0), 0);
+    const ls = (S.listen && S.listen.sentences) || 0;
+    const arts = Object.keys(S.articlesDone || {}).length;
+    const learned = S.words.filter(isLearned).length;
+    if ((S.daily && S.daily.newWords >= 14) || (learned >= 80 && qs >= 80)) return "sprint";
+    if (ls + arts * 6 > qs + 10 && (ls >= 8 || arts >= 2)) return "immersion";
+    if (qs >= 10 || openMistakes() >= 5) return "hunter";
+    return "chill";
+  }
+
+  function activePersona() {
+    const savedId = S.persona && S.persona.id;
+    const isAuto = !savedId || savedId === "auto";
+    const id = isAuto ? detectPersonaId() : (PERSONAS[savedId] ? savedId : "hunter");
+    return { p: PERSONAS[id], isAuto, rawId: isAuto ? "auto" : id };
+  }
+
+  function selectPersona(id) {
+    S.persona = { id, mod: Date.now() };
+    const picked = id === "auto" ? PERSONAS[detectPersonaId()] : PERSONAS[id];
+    if (picked) {
+      if (!S.learn) S.learn = { size: picked.learnSize, order: "mixed" };
+      else S.learn.size = picked.learnSize;
+    }
+    personaQuizOpen = false; pqStep1 = null;
+    save();
+    toast(id === "auto" ? `✦ Đã bật Tự động nhận diện (${picked.name})` : `Đã chuyển lộ trình sang gu: ${picked.name}`);
+    renderToday();
+  }
+
   function renderToday() {
-    const g = CFG.goals, d = S.daily;
+    const { p: persona, isAuto, rawId } = activePersona();
+    const g = Object.assign({}, CFG.goals, persona.goals), d = S.daily;
     const due = dueWords().length;
     const reviewTarget = Math.min(g.reviews, d.reviews + due) || g.reviews;
     const learned = S.words.filter(isLearned).length;
     const mastered = S.words.filter((w) => w.srs.interval >= MASTERED_DAYS).length;
     const wrongOpen = openMistakes();
     const qs = Object.values(S.quizStats).reduce((acc, x) => ({ c: acc.c + x.c, t: acc.t + x.t }), { c: 0, t: 0 });
-    const acc = qs.t ? Math.round((qs.c / qs.t) * 100) + "%" : "–";
+    const accNum = qs.t ? Math.round((qs.c / qs.t) * 100) : null;
+    const acc = accNum !== null ? accNum + "%" : "–";
     const now = new Date(), h = now.getHours();
     const hello = h < 11 ? "Chào buổi sáng" : h < 14 ? "Chào buổi trưa" : h < 18 ? "Chào buổi chiều" : "Chào buổi tối";
     const dateline = now.toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "numeric", year: "numeric" });
     const streak = currentStreak();
     // Gợi ý: đọc hết bài TOEIC theo thứ tự trước, rồi mới tới bài báo tài chính
     const nextArticle = BUILTIN_ARTICLES.find((a) => !S.articlesDone[a.id]) || BUILTIN_ARTICLES[0];
-    const tooMany = due > REVIEW_CAP;
+    const cap = persona.id === "chill" ? 25 : REVIEW_CAP;
+    const tooMany = due > cap;
     const lastTest = (S.tests || [])[(S.tests || []).length - 1];
 
-    // Thứ tự = thứ tự nên làm: ôn thẻ cũ trước, rồi mới học từ mới
-    const plan = [
-      { title: "Ôn thẻ đến hạn", cur: d.reviews, max: reviewTarget, href: "#review", cta: due ? `Ôn ${due} thẻ` : "Ôn tập",
-        sub: due ? `Còn ${due} thẻ đang chờ. Nên làm việc này trước.` : "Không còn thẻ nào đến hạn." },
-      { title: "Học từ mới", cur: d.newWords, max: g.newWords, warn: tooMany,
-        href: tooMany ? "#review" : "#learn/next.next.go", cta: tooMany ? "Ôn bớt trước" : "Học bài tiếp",
-        sub: tooMany ? `Đang dồn ${due} thẻ chưa ôn. Ôn xuống dưới ${REVIEW_CAP} rồi hẵng học thêm, không thì sẽ quên nhanh.` : `1 bài ${g.newWords} từ: xem → chọn nghĩa → chọn từ → gõ lại.` },
-      { title: "Luyện đề Part 5", cur: d.quiz, max: g.quiz, href: wrongOpen >= 5 ? "#mistakes" : "#quiz", cta: wrongOpen >= 5 ? `Làm lại ${wrongOpen} câu sai` : "Làm đề",
-        sub: d.quiz ? `Hôm nay đúng ${d.quizCorrect}/${d.quiz} câu.` : wrongOpen ? `Sổ câu sai đang có ${wrongOpen} câu chờ làm lại.` : "10 câu điền vào chỗ trống, có giải thích." },
-      { title: "Luyện nghe", cur: d.listen || 0, max: g.listen || 10, href: "#part2", cta: "Nghe",
-        sub: "Part 2 hỏi – đáp hoặc nghe chép chính tả, đều được tính." },
-      { title: "Đọc 1 bài", cur: d.articles, max: g.articles, href: nextArticle ? "#read/" + nextArticle.id : "#read", cta: "Đọc",
-        sub: nextArticle ? "Bài tiếp theo: " + nextArticle.title : "" }
-    ];
+    // Thứ tự ưu tiên tự động biến đổi theo tính cách người học
+    const taskReview = {
+      title: "Ôn thẻ đến hạn", cur: d.reviews, max: reviewTarget, href: "#review", cta: due ? `Ôn ${due} thẻ` : "Ôn tập",
+      sub: due ? `Còn ${due} thẻ đang chờ. Luôn ưu tiên giữ trí nhớ trước.` : "Không còn thẻ nào đến hạn."
+    };
+    const taskLearn = {
+      title: "Học từ mới", cur: d.newWords, max: g.newWords, warn: tooMany,
+      href: tooMany ? "#review" : "#learn/next.next.go", cta: tooMany ? "Ôn bớt trước" : `Học ${g.newWords} từ`,
+      sub: tooMany ? `Đang dồn ${due} thẻ chưa ôn. Ôn xuống dưới ${cap} thẻ rồi học tiếp cho khỏi ngợp.` : `Theo gu ${persona.short}: mỗi ngày ${g.newWords} từ vừa sức.`
+    };
+    const taskQuiz = {
+      title: "Luyện đề Part 5", cur: d.quiz, max: g.quiz, href: wrongOpen >= 5 ? "#mistakes" : "#quiz", cta: wrongOpen >= 5 ? `Gỡ ${wrongOpen} câu sai` : "Làm đề",
+      sub: d.quiz ? `Hôm nay đúng ${d.quizCorrect}/${d.quiz} câu.` : wrongOpen ? `Sổ câu sai đang có ${wrongOpen} câu chờ phục thù.` : `${g.quiz} câu trắc nghiệm nhanh, có AI giải thích sâu.`
+    };
+    const taskListen = {
+      title: "Luyện nghe phản xạ", cur: d.listen || 0, max: g.listen || 10, href: "#part2", cta: "Nghe",
+      sub: "Part 2 hỏi – đáp hoặc nghe chép chính tả đều được cộng."
+    };
+    const taskRead = {
+      title: `Đọc hiểu (${g.articles} bài)`, cur: d.articles, max: g.articles, href: nextArticle ? "#read/" + nextArticle.id : "#read", cta: "Đọc",
+      sub: nextArticle ? "Bài tiếp theo: " + nextArticle.title : ""
+    };
+
+    const plan = persona.id === "immersion"
+      ? [taskReview, taskListen, taskRead, taskLearn, taskQuiz]
+      : persona.id === "hunter" && wrongOpen >= 5
+      ? [taskReview, taskQuiz, taskLearn, taskListen, taskRead]
+      : [taskReview, taskLearn, taskQuiz, taskListen, taskRead];
     const left = plan.filter((x) => x.cur < x.max).length;
 
-    // Tiến độ từng bộ từ: đã học (nhạt) và đã thuộc (đậm)
+    // Tiến độ từng bộ từ + dữ liệu tính lộ trình động
+    const deckStats = {};
     const deckRows = ["toeic", "extra", "phr", "fin"].map((id) => {
       const dk = DECKS[id];
       const keys = new Set(dk.terms.map((t) => t.term.toLowerCase()));
       const mine = S.words.filter((w) => keys.has(w.term.toLowerCase()));
       const l = mine.filter(isLearned).length, m = mine.filter((w) => w.srs.interval >= MASTERED_DAYS).length, n = dk.terms.length;
+      deckStats[id] = { l, m, n };
       return `<a class="deck-row" href="#learn/${id}">
         <div class="row between"><b>${esc(dk.label)}</b><span class="muted xs">${l}/${n} đã học${m ? ` · ${m} đã thuộc` : ""}</span></div>
         <div class="bar duo"><span class="b1" style="width:${n ? (l / n) * 100 : 0}%"></span><span class="b2" style="width:${n ? (m / n) * 100 : 0}%"></span></div>
       </a>`;
     }).join("");
+
+    // --- Tính toán Đích đến, Kiểm tra khả thi (Feasibility) & 3 Chặng chuẩn số đo ---
+    const curScore = lastTest ? lastTest.total : null;
+    const defaultTarget = !curScore ? 650 : curScore < 350 ? 450 : curScore < 550 ? 650 : curScore < 750 ? 800 : 850;
+    const gp = S.goalPlan || {};
+    const targetScore = gp.targetScore || defaultTarget;
+    const examDate = gp.examDate || "";
+
+    const t600 = deckStats.toeic || { l: 0, n: 600 };
+    const advLearned = (deckStats.extra ? deckStats.extra.l : 0) + (deckStats.phr ? deckStats.phr.l : 0);
+    const advTotal = Math.max(1, (deckStats.extra ? deckStats.extra.n : 0) + (deckStats.phr ? deckStats.phr.n : 0));
+
+    // Vốn từ tối thiểu tương ứng với từng mốc điểm mục tiêu để kiểm tra kịp hạn thi
+    const reqVocabMap = { 450: 300, 550: 450, 650: 600, 750: 800, 800: 1000, 850: 1180 };
+    const reqVocab = reqVocabMap[targetScore] || 600;
+    const curVocabForTarget = targetScore <= 650 ? t600.l : t600.l + advLearned;
+    const wordsLeftTarget = Math.max(0, reqVocab - curVocabForTarget);
+    const daysNeededTarget = Math.ceil(wordsLeftTarget / g.newWords);
+
+    let daysLeftExam = null, examFmt = "", feasBadge = "", feasWarnHtml = "";
+    if (examDate) {
+      const dt = new Date(examDate + "T23:59:59");
+      if (!isNaN(dt.getTime())) {
+        daysLeftExam = Math.ceil((dt.getTime() - Date.now()) / DAY);
+        examFmt = dt.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" });
+        if (daysLeftExam <= 0) {
+          feasBadge = `<span class="tag gold">Đã tới hạn ${esc(examFmt)}</span>`;
+        } else if (daysNeededTarget <= daysLeftExam) {
+          feasBadge = `<span class="tag green">✓ Kịp ngày thi</span>`;
+        } else {
+          const late = daysNeededTarget - daysLeftExam;
+          const reqRate = Math.ceil(wordsLeftTarget / Math.max(1, daysLeftExam));
+          feasBadge = `<span class="tag gold">⚠️ Trễ ~${late} ngày</span>`;
+          const recP = reqRate <= 10 ? PERSONAS.hunter : PERSONAS.sprint;
+          feasWarnHtml = `<div class="goal-warn">
+            <span>⚠️ Nhịp <b>${g.newWords} từ/ngày</b> hiện tại sẽ trễ ngày thi ~<b>${late} ngày</b> (cần ~<b>${reqRate} từ/ngày</b> để kịp vốn từ ${targetScore}+).</span>
+            ${g.newWords < recP.goals.newWords
+              ? `<button type="button" class="btn btn-primary btn-sm" data-persona="${recP.id}">Nâng lên ${recP.short} (${recP.goals.newWords}/ngày)</button>`
+              : `<button type="button" class="goal-edit-btn" data-open-goal="1">Dời hạn thi</button>`}
+          </div>`;
+        }
+      }
+    }
+
+    // CHẶNG 1: Chia thành các cột mốc nhỏ 100 → 200 → 300 → 450 → 600 chống nản, thanh tiến độ đo đúng t600.l / milestone
+    const MILESTONES = [100, 200, 300, 450, 600];
+    const nextMs = MILESTONES.find((m) => t600.l < m) || 600;
+    const stage1Done = t600.l >= t600.n;
+    const msPct = stage1Done ? 100 : Math.min(100, Math.round((t600.l / nextMs) * 100));
+    const msDays = Math.max(1, Math.ceil(Math.max(0, nextMs - t600.l) / g.newWords));
+    const days600 = Math.max(1, Math.ceil(Math.max(0, t600.n - t600.l) / g.newWords));
+
+    // CHẶNG 2: Thanh tiến độ đo ĐÚNG đại lượng đang hiển thị (số câu sai đã gỡ / số bài đã đọc / độ chính xác thực)
+    const weakTopics = Object.entries(S.quizStats || {})
+      .filter(([, v]) => v && v.t >= 2)
+      .map(([k, v]) => ({ name: topicOf(k).name, pct: Math.round((v.c / v.t) * 100), t: v.t }))
+      .sort((a, b) => a.pct - b.pct);
+    const weakOne = weakTopics[0] && weakTopics[0].pct < 78 ? weakTopics[0] : null;
+    const readDoneCount = TOEIC_ARTICLES.filter((a) => S.articlesDone[a.id]).length;
+    const fixedMistakes = Object.values(S.mistakes || {}).filter((m) => m && m.fixed).length;
+    const totalMistakes = fixedMistakes + wrongOpen;
+
+    let st2Title, st2Eta, st2Body, st2Pct, st2Done = false;
+    if (wrongOpen > 0) {
+      st2Title = weakOne ? `Vá lỗ hổng: ${weakOne.name} (${weakOne.pct}%)` : "Diệt gọn Sổ câu sai";
+      st2Eta = `Đã gỡ ${fixedMistakes}/${totalMistakes} câu`;
+      st2Body = `Còn <a href="#mistakes">${wrongOpen} câu đang sai</a> chờ gỡ sạch (tỷ lệ làm đề chung đang <b>${acc}</b>, mục tiêu ≥ 80%).`;
+      st2Pct = totalMistakes ? Math.round((fixedMistakes / totalMistakes) * 100) : 0;
+    } else if (persona.id === "immersion") {
+      const rTotal = Math.max(1, TOEIC_ARTICLES.length);
+      st2Pct = Math.min(100, Math.round((readDoneCount / rTotal) * 100));
+      st2Done = readDoneCount >= rTotal;
+      st2Title = `Đọc & Ngấm ngữ cảnh (${readDoneCount}/${TOEIC_ARTICLES.length} bài)`;
+      st2Eta = `${st2Pct}% chặng đọc`;
+      st2Body = `Đi lần lượt bài đọc Bậc 1→3 (<a href="#read">đọc tiếp</a>) kèm <a href="#part2">Nghe Part 2</a> ${g.listen} câu/ngày cho nhạy phản xạ.`;
+    } else if (qs.t < 30) {
+      st2Pct = Math.round((qs.t / 30) * 100);
+      st2Title = `Khởi động phản xạ Part 5 (${qs.t}/30 câu)`;
+      st2Eta = accNum !== null ? `Đang đúng ${acc}` : "Chặng 2";
+      st2Body = `Làm đủ 30 câu <a href="#quiz">Part 5</a> đầu tiên để hệ thống đo chính xác chủ đề bạn hay vấp bẫy.`;
+    } else {
+      st2Pct = accNum || 0;
+      st2Done = st2Pct >= 85;
+      st2Title = `Độ chính xác luyện đề (${acc} / chuẩn 85%)`;
+      st2Eta = st2Done ? "✓ Đạt chuẩn" : `Cần +${85 - st2Pct}%`;
+      st2Body = `Sổ câu sai đang sạch! Duy trì ${g.quiz} câu <a href="#quiz">Part 5</a> + ${g.listen} câu <a href="#part2">Part 2</a>/ngày để giữ phong độ.`;
+    }
+
+    // CHẶNG 3: Thanh tiến độ đo trực tiếp Điểm thi thử hiện tại / Điểm mục tiêu đã chọn
+    const scorePct = curScore ? Math.min(100, Math.round((curScore / targetScore) * 100)) : 0;
+    const scoreDone = !!(curScore && curScore >= targetScore);
+    const edScore = draftTargetScore || targetScore;
+    const edDate = draftExamDate !== null ? draftExamDate : examDate;
+    const SCORE_OPTS = [450, 550, 650, 750, 800, 850];
+
+    const roadmapHtml = `
+      <div>
+        <div class="rm-head">
+          <h2 class="section-title">Lộ trình theo tính cách</h2>
+          <button type="button" class="ai-inline-btn" id="pq-toggle">${ICONS.ai} ${personaQuizOpen ? "Đóng trắc nghiệm" : "Đoán gu 20s"}</button>
+        </div>
+
+        <div class="persona-strip" role="tablist" aria-label="Chọn phong cách học">
+          <button type="button" class="persona-chip ${rawId === "auto" ? "on" : ""}" data-persona="auto" title="Tự động nhận diện từ thói quen làm bài của bạn">✦ Tự động</button>
+          ${Object.values(PERSONAS).map((p) => `<button type="button" class="persona-chip ${rawId === p.id ? "on" : ""}" data-persona="${p.id}">${p.icon} ${esc(p.short)}</button>`).join("")}
+        </div>
+
+        <div class="persona-card">
+          <!-- Ô Đích đến & Thời hạn thi (khép kín vòng lặp với Gu học) -->
+          <div class="goal-bar">
+            <div class="row wrap" style="gap:6px">
+              <span>🎯 Đích: <b>TOEIC ${targetScore}+</b></span>
+              <span class="muted">·</span>
+              ${daysLeftExam !== null && daysLeftExam > 0
+                ? `<span>Còn <b>${daysLeftExam} ngày</b> <span class="muted xs">(${esc(examFmt)})</span></span>${feasBadge}`
+                : daysLeftExam !== null
+                ? `${feasBadge}`
+                : `<span class="muted small">Học tự do, không áp lực hạn thi</span>`}
+            </div>
+            <button type="button" class="goal-edit-btn" id="goal-edit-toggle">${goalEditOpen ? "Đóng" : examDate ? "Sửa đích" : "Đặt ngày thi"}</button>
+          </div>
+
+          ${goalEditOpen ? `
+            <div class="goal-editor">
+              <div>
+                <div style="font-weight:700;margin-bottom:6px">1. Điểm TOEIC mục tiêu của bạn</div>
+                <div class="row wrap" style="gap:5px">
+                  ${SCORE_OPTS.map((sc) => `<button type="button" class="persona-chip ${edScore === sc ? "on" : ""}" data-gscore="${sc}" style="height:27px">${sc}+</button>`).join("")}
+                </div>
+              </div>
+              <div>
+                <div style="font-weight:700;margin-bottom:6px">2. Khi nào bạn cần đạt mục tiêu này?</div>
+                <div class="row wrap" style="gap:5px;margin-bottom:8px">
+                  <button type="button" class="persona-chip ${!edDate ? "on" : ""}" data-gmonths="0" style="height:27px">Không gấp (học tự do)</button>
+                  <button type="button" class="persona-chip" data-gmonths="1" style="height:27px">+1 tháng</button>
+                  <button type="button" class="persona-chip" data-gmonths="2" style="height:27px">+2 tháng</button>
+                  <button type="button" class="persona-chip" data-gmonths="3" style="height:27px">+3 tháng</button>
+                  <button type="button" class="persona-chip" data-gmonths="6" style="height:27px">+6 tháng</button>
+                </div>
+                <div class="row" style="gap:8px">
+                  <input type="date" class="input" id="goal-date-in" value="${esc(edDate)}" style="height:34px;font-size:12.5px;max-width:180px" />
+                  <span class="spacer"></span>
+                  <button type="button" class="btn btn-primary btn-sm" id="goal-save-btn">Lưu mục tiêu</button>
+                </div>
+              </div>
+            </div>
+          ` : feasWarnHtml}
+
+          ${personaQuizOpen ? `
+            <div class="persona-quiz" id="persona-quiz-box">
+              ${!pqStep1 ? `
+                <b>1/2 · Mỗi ngày bạn thoải mái học bao lâu mà không thấy oải?</b>
+                <div class="row wrap" style="gap:6px">
+                  <button type="button" class="btn btn-sm" data-pq1="15">🌱 ~15 phút nhẹ nhàng</button>
+                  <button type="button" class="btn btn-sm" data-pq1="30">⚖️ ~25–30 phút vừa sức</button>
+                  <button type="button" class="btn btn-sm" data-pq1="45">🔥 45+ phút cày căng</button>
+                </div>
+              ` : `
+                <b>2/2 · Kiểu học nào hợp tính cách của bạn nhất?</b>
+                <div class="row wrap" style="gap:6px">
+                  <button type="button" class="btn btn-sm" data-pq2="hunter">🎯 Thích giải đề, bắt bẫy & thấy điểm tăng</button>
+                  <button type="button" class="btn btn-sm" data-pq2="immersion">🎧 Thích nghe âm thanh & đọc câu chuyện</button>
+                  <button type="button" class="btn btn-sm" data-pq2="chill">🌿 Góp nhặt từng chút từ vựng thật chắc</button>
+                </div>
+              `}
+            </div>
+          ` : `
+            <div class="persona-summary">
+              <div>
+                <div><b>${esc(persona.name)}</b> <span class="muted xs">(${persona.mins}${isAuto ? " · tự nhận diện từ thói quen" : " · đã ghim theo tài khoản"})</span></div>
+                <div style="margin-top:2px">${esc(persona.desc)}</div>
+              </div>
+            </div>
+          `}
+
+          <ol class="rm-steps">
+            <li class="rm-step ${stage1Done ? "done" : "active"}">
+              <span class="rm-dot">${stage1Done ? "✓" : "1"}</span>
+              <div>
+                <div class="rm-meta">
+                  <b>${stage1Done ? `Đã phủ trọn ${t600.n} từ cốt lõi` : `Cột mốc từ vựng: ${t600.l}/${nextMs} từ`}</b>
+                  <span class="rm-eta">${stage1Done ? "✓ Hoàn thành" : `~${msDays} ngày cán mốc ${nextMs}`}</span>
+                </div>
+                <p class="muted small" style="margin:4px 0 7px">Nhịp <b>${g.newWords} từ/ngày</b> (gu ${esc(persona.short)}) trong <a href="#learn/toeic">600 từ TOEIC</a>${nextMs < 600 ? ` · tổng kho đạt ${t600.l}/600` : ""}.</p>
+                <div class="bar thin"><span style="width:${msPct}%"></span></div>
+              </div>
+            </li>
+
+            <li class="rm-step ${st2Done ? "done" : wrongOpen > 0 || weakOne ? "active" : ""}">
+              <span class="rm-dot">${st2Done ? "✓" : "2"}</span>
+              <div>
+                <div class="rm-meta">
+                  <b>${esc(st2Title)}</b>
+                  <span class="rm-eta">${esc(st2Eta)}</span>
+                </div>
+                <p class="muted small" style="margin:4px 0 7px">${st2Body}</p>
+                <div class="bar thin"><span style="width:${st2Pct}%"></span></div>
+              </div>
+            </li>
+
+            <li class="rm-step ${scoreDone ? "done" : ""}">
+              <span class="rm-dot">${scoreDone ? "✓" : "3"}</span>
+              <div>
+                <div class="rm-meta">
+                  <b>Chinh phục đích TOEIC ${targetScore}+</b>
+                  <span class="rm-eta">${curScore ? `${curScore} / ${targetScore}đ (${scorePct}%)` : "Chưa có điểm mốc"}</span>
+                </div>
+                <p class="muted small" style="margin:4px 0 7px">${curScore
+                  ? (scoreDone
+                      ? `Đã vượt mốc mục tiêu (<b>${curScore}đ</b>)! Bấm <b>Sửa đích</b> ở trên để nâng mục tiêu mới nhé.`
+                      : `Còn cách đích <b>+${targetScore - curScore} điểm</b>. Bổ sung thêm <a href="#learn/extra">TOEIC mở rộng</a> & <a href="#learn/phr">Cụm từ</a> (${advLearned}/${advTotal}), mỗi 2 tuần <a href="#test">thi thử</a> 1 lần.`)
+                  : `Làm <a href="#test">bài thi thử 25 phút</a> đầu tiên để đo khoảng cách thực tế tới mốc ${targetScore}đ.`}</p>
+                <div class="bar thin"><span style="width:${scorePct}%"></span></div>
+              </div>
+            </li>
+          </ol>
+
+          <div class="row between wrap" style="gap:8px;padding-top:2px">
+            <span class="xs muted">Đổi gu sẽ tự chỉnh luôn Kế hoạch hôm nay ở trên.</span>
+            <button type="button" class="ai-inline-btn" id="rm-ask-ai">${ICONS.ai} Nhờ Marcus lập lịch 7 ngày theo gu này</button>
+          </div>
+        </div>
+      </div>`;
 
     const tipMsg = !left
       ? "Hoàn thành trọn vẹn mục tiêu hôm nay rồi! Nghỉ mắt hoặc bấm “Làm thêm” nếu còn hứng nhé ✨"
@@ -760,7 +1068,9 @@
     $("#view").innerHTML = `
       <section class="today-head ai-aura">
         <div class="today-hero">
-          <div class="ai-emblem" aria-hidden="true">${AI_ORB_SVG}</div>
+          <button type="button" class="ai-emblem" id="today-bot-btn" title="Trò chuyện cùng Marcus — Trợ lý AI học tiếng Anh" aria-label="Mở Trợ lý AI Marcus">
+            <img src="icons/ai-mascot.png" alt="Marcus AI" />
+          </button>
           <div class="today-greeting">
             <p class="dateline"><span>${esc(dateline.charAt(0).toUpperCase() + dateline.slice(1))}</span>${streak ? `<span class="streak-pill">🔥 ${streak} ngày liên tiếp</span>` : ""}</p>
             <h1>${hello}.</h1>
@@ -770,14 +1080,15 @@
 
         <div class="ai-cmd">
           <form class="ai-cmd-form" id="today-ai-form" autocomplete="off">
-            <span class="ai-cmd-ico" aria-hidden="true">${ICONS.ai}</span>
-            <input class="ai-cmd-in" id="today-ai-in" placeholder="Hỏi AI ngữ pháp TOEIC, phân biệt từ vựng, hoặc nhờ đặt câu ví dụ…" />
+            <span class="ai-cmd-ico" aria-hidden="true"><img src="icons/ai-avatar.png" alt="" /></span>
+            <input class="ai-cmd-in" id="today-ai-in" placeholder="Hỏi từ vựng, ngữ pháp TOEIC hoặc dán câu tiếng Anh cần sửa…" />
             <button class="btn btn-primary btn-sm" type="submit">Hỏi AI</button>
           </form>
           <div class="ai-quick-row">
             <button type="button" class="ai-qchip" data-ai-act="mistakes">${ICONS.ai} Phân tích lỗi sai của tôi${wrongOpen ? ` (${wrongOpen})` : ""}</button>
-            <button type="button" class="ai-qchip" data-ai-act="due">${ICONS.ai} Mẹo nhớ nhanh từ đang chờ ôn${due ? ` (${Math.min(3, due)} từ)` : ""}</button>
+            <button type="button" class="ai-qchip" data-ai-act="due">${ICONS.ai} Mẹo nhớ nhanh từ chờ ôn${due ? ` (${Math.min(4, due)} từ)` : ""}</button>
             <button type="button" class="ai-qchip" data-ai-act="confuse">${ICONS.ai} Bẫy từ dễ nhầm Part 5</button>
+            <button type="button" class="ai-qchip" data-ai-act="check">${ICONS.ai} Sửa câu tiếng Anh</button>
           </div>
         </div>
         <dl class="ledger">
@@ -813,16 +1124,11 @@
           <div class="decks">${deckRows}</div>
           <p class="xs muted" style="margin-top:10px">Vạch nhạt: đã học qua. Vạch đậm: đã thuộc (lần ôn sau cách từ ${MASTERED_DAYS} ngày trở lên).</p>
         </div>
-        <div class="roadmap">
-          <h2 class="section-title">Lộ trình 12 tuần</h2>
-          <ol>
-            <li><div><b>Tuần 1–4 · Nền từ vựng</b><span class="muted small">Mỗi ngày 1 bài 10 từ trong <a href="#learn/toeic">600 từ TOEIC</a> (B1 trước) và ôn hết thẻ đến hạn. Nghe Part 2 mỗi ngày 10 câu cho quen tai.</span></div></li>
-            <li><div><b>Tuần 5–8 · Ngữ pháp & đọc</b><span class="muted small">Luyện đề Part 5 mỗi ngày, làm lại hết câu trong Sổ câu sai. Đọc 1 bài TOEIC/ngày, để ý cách đề diễn đạt lại ý bằng từ khác.</span></div></li>
-            <li><div><b>Tuần 9–12 · Tăng tốc</b><span class="muted small">Chuyển sang TOEIC mở rộng và Cụm từ, đọc thêm báo tài chính. Mục tiêu: đúng 85% trở lên ở Part 5 và Part 2.</span></div></li>
-          </ol>
-        </div>
+        ${roadmapHtml}
       </div>`;
     streamHtml($("#ai-coach-msg"), tipMsg);
+    const botBtn = $("#today-bot-btn");
+    if (botBtn) botBtn.onclick = () => { if (window.WS && WS.openAI) WS.openAI(); };
     const aiForm = $("#today-ai-form");
     if (aiForm) aiForm.onsubmit = (e) => {
       e.preventDefault();
@@ -834,6 +1140,63 @@
     $$("[data-ai-act]").forEach((b) => (b.onclick = () => {
       if (window.WS && WS.runAIAction) WS.runAIAction(b.dataset.aiAct);
     }));
+    $$("[data-persona]").forEach((b) => (b.onclick = () => selectPersona(b.dataset.persona)));
+    const toggleGoalEditor = () => {
+      goalEditOpen = !goalEditOpen;
+      draftTargetScore = targetScore;
+      draftExamDate = examDate;
+      renderToday();
+    };
+    const gToggle = $("#goal-edit-toggle");
+    if (gToggle) gToggle.onclick = toggleGoalEditor;
+    $$("[data-open-goal]").forEach((b) => (b.onclick = toggleGoalEditor));
+    $$("[data-gscore]").forEach((b) => (b.onclick = () => {
+      draftTargetScore = +b.dataset.gscore;
+      const dIn = $("#goal-date-in");
+      if (dIn) draftExamDate = dIn.value;
+      renderToday();
+    }));
+    $$("[data-gmonths]").forEach((b) => (b.onclick = () => {
+      const m = +b.dataset.gmonths;
+      if (!m) draftExamDate = "";
+      else {
+        const dt = new Date();
+        dt.setMonth(dt.getMonth() + m);
+        draftExamDate = dateStr(dt);
+      }
+      renderToday();
+    }));
+    const gSave = $("#goal-save-btn");
+    if (gSave) gSave.onclick = () => {
+      const dIn = $("#goal-date-in");
+      const finalDate = dIn ? dIn.value.trim() : (draftExamDate || "");
+      const finalScore = draftTargetScore || targetScore;
+      S.goalPlan = { targetScore: finalScore, examDate: finalDate, mod: Date.now() };
+      goalEditOpen = false; draftTargetScore = null; draftExamDate = null;
+      save();
+      toast(finalDate ? `🎯 Đã lưu mục tiêu TOEIC ${finalScore}+ (hạn ${finalDate})` : `🎯 Đã lưu mục tiêu TOEIC ${finalScore}+ (học tự do)`);
+      renderToday();
+    };
+
+    const pqToggle = $("#pq-toggle");
+    if (pqToggle) pqToggle.onclick = () => { personaQuizOpen = !personaQuizOpen; pqStep1 = null; renderToday(); };
+    $$("[data-pq1]").forEach((b) => (b.onclick = () => { pqStep1 = b.dataset.pq1; renderToday(); }));
+    $$("[data-pq2]").forEach((b) => (b.onclick = () => {
+      const style = b.dataset.pq2;
+      const finalId = pqStep1 === "45" ? "sprint" : pqStep1 === "15" && style === "chill" ? "chill" : style;
+      confetti(b);
+      selectPersona(finalId);
+    }));
+    const rmAskAi = $("#rm-ask-ai");
+    if (rmAskAi) rmAskAi.onclick = () => {
+      if (window.WS && WS.explainRoadmap) {
+        WS.explainRoadmap({
+          persona, learned: t600.l, total600: t600.n, nextMs, msDays, days600, wrongOpen,
+          weakTopic: weakOne ? `${weakOne.name} (${weakOne.pct}%)` : "",
+          curScore, nextGoalScore: targetScore, examDate: examFmt, daysLeftExam, goals: g
+        });
+      }
+    };
   }
 
   // ---------------------------------------------------------
@@ -1558,7 +1921,7 @@
       const done = rvStats[1] + rvStats[2] + rvStats[3] + rvStats[4];
       const stat = (n, l, c) => `<div class="rv-stat ${c}"><b>${n}</b><span>${l}</span></div>`;
       box.innerHTML = `<div class="card flash rv-done">
-        <div class="rv-done-ico" id="rv-done-ico">${ICONS.check}</div>
+        <img src="icons/ai-mascot.png" alt="" class="ai-done-mascot" id="rv-done-ico" />
         <h3>${due === 0 ? "Xong hết thẻ đến hạn hôm nay!" : "Hết lượt này"}</h3>
         <p class="muted">Hôm nay bạn đã ôn ${S.daily.reviews} thẻ. ${due ? `Còn ${due} thẻ đến hạn.` : `Trong 24 giờ tới có <b>${tomorrow}</b> từ đến hạn ôn.`}</p>
         ${done ? `<div class="rv-stats">${stat(rvStats[1], "Chưa nhớ", "r1")}${stat(rvStats[2], "Mang máng", "r2")}${stat(rvStats[3], "Nhớ được", "r3")}${stat(rvStats[4], "Quá dễ", "r4")}</div>` : ""}

@@ -19,18 +19,114 @@
   let history = [];      // lịch sử hội thoại gửi kèm cho Gemini [{ role: "user"|"model", text }]
   let messages = [];     // tin nhắn hiển thị trong ngăn [{ who: "user"|"bot", html }]
   let keyBoxOpen = false;
+  let showKeyText = false;
+  let testingKey = false;
   let busy = false;
+  let currentThought = "Marcus đang phân tích…";
+
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  // Gõ từng cụm từ trực tiếp lên cây DOM (giữ nguyên mọi thẻ h4, ul, li, code, b, mark mà không bao giờ vỡ HTML)
+  function streamRichHtml(targetEl, fullHtml) {
+    return new Promise((resolve) => {
+      if (!targetEl || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+        if (targetEl) targetEl.innerHTML = fullHtml;
+        return resolve();
+      }
+      const src = document.createElement("div");
+      src.innerHTML = fullHtml;
+      const acts = Array.from(src.querySelectorAll(".ai-agent-acts"));
+      acts.forEach((a) => a.remove());
+
+      targetEl.innerHTML = "";
+      const cursor = document.createElement("span");
+      cursor.className = "ai-stream-cursor";
+      cursor.setAttribute("aria-hidden", "true");
+
+      const ops = [];
+      function walk(node, getParent) {
+        if (node.nodeType === 3) {
+          const txt = node.nodeValue || "";
+          if (!txt) return;
+          const tokens = txt.match(/\S+\s*|\s+/g) || [];
+          let textNode = null;
+          tokens.forEach((tk) => {
+            ops.push(() => {
+              const p = getParent();
+              if (!textNode) {
+                textNode = document.createTextNode("");
+                p.appendChild(textNode);
+              }
+              textNode.nodeValue += tk;
+              if (p.tagName !== "UL" && p.tagName !== "OL") p.appendChild(cursor);
+            });
+          });
+        } else if (node.nodeType === 1) {
+          let clone = null;
+          const getClone = () => {
+            if (!clone) {
+              clone = node.cloneNode(false);
+              getParent().appendChild(clone);
+            }
+            return clone;
+          };
+          if (!node.childNodes.length) {
+            ops.push(() => { getClone(); });
+          } else {
+            Array.from(node.childNodes).forEach((ch) => walk(ch, getClone));
+          }
+        }
+      }
+      Array.from(src.childNodes).forEach((ch) => walk(ch, () => targetEl));
+
+      const total = ops.length;
+      const perTick = total > 120 ? 3 : total > 48 ? 2 : 1;
+      let idx = 0;
+      const listEl = $("#ai-chat-list");
+
+      const tick = () => {
+        if (!document.body.contains(targetEl)) return resolve();
+        let n = 0;
+        while (idx < total && n < perTick) {
+          ops[idx++]();
+          n++;
+        }
+        if (listEl) listEl.scrollTop = listEl.scrollHeight;
+        if (idx < total) setTimeout(tick, 24);
+        else {
+          if (cursor.parentNode) cursor.remove();
+          acts.forEach((a) => targetEl.appendChild(a));
+          if (listEl) listEl.scrollTop = listEl.scrollHeight;
+          resolve();
+        }
+      };
+      tick();
+    });
+  }
 
   function getApiKey() {
+    // Ưu tiên khóa lưu trong tài khoản đồng bộ đám mây (WS.S.gemini) → chỉ nhập 1 lần là mọi máy tự có!
+    const sKey = WS.S && WS.S.gemini && typeof WS.S.gemini.key === "string" ? WS.S.gemini.key.trim() : "";
+    if (sKey) return sKey;
     const cfgKey = (window.WS_CONFIG && window.WS_CONFIG.geminiKey || "").trim();
     if (cfgKey) return cfgKey;
     try { return (localStorage.getItem(KEY_STORE) || "").trim(); } catch (e) { return ""; }
   }
   function setApiKey(k) {
+    const clean = String(k || "").trim();
+    if (WS.S) {
+      WS.S.gemini = { key: clean, mod: Date.now() };
+      WS.save(); // tự động đẩy lên Firebase riêng tư của tài khoản đang đăng nhập
+    }
     try {
-      if (k) localStorage.setItem(KEY_STORE, k.trim());
+      if (clean) localStorage.setItem(KEY_STORE, clean);
       else localStorage.removeItem(KEY_STORE);
     } catch (e) { /* bỏ qua */ }
+    if (messages.length === 1 && messages[0].welcome) messages = [];
+  }
+  function maskKey(k) {
+    if (!k || k.length < 12) return "";
+    return k.slice(0, 6) + "••••••••" + k.slice(-4);
   }
 
   // ---------- Chuyển Markdown gọn của AI sang HTML an toàn ----------
@@ -63,17 +159,18 @@
     return out || "<p>Không có nội dung phản hồi.</p>";
   }
 
-  // ---------- Gọi Google Gemini API ----------
-  async function callGemini(promptText) {
+  // ---------- Gọi Google Gemini API (Hỗ trợ SSE Streaming thời gian thực) ----------
+  async function callGeminiStream(promptText, onChunk) {
     const key = getApiKey();
     if (!key) return null;
     const S = WS.S;
     const due = WS.dueWords().length;
+    const personaName = (S.persona && S.persona.id) || "balanced";
     const sysPrompt =
-      "Bạn là Trợ lý AI dạy TOEIC 800+ và Tiếng Anh Tài chính của ứng dụng WordStreet. " +
+      "Bạn là Marcus — AI Agent dạy TOEIC 800+ và Tiếng Anh Tài chính của ứng dụng WordStreet. " +
       "Hãy trả lời bằng tiếng Việt ngắn gọn, súc tích, dễ thương, thân thiện và cực kỳ thực chiến cho người luyện thi TOEIC. " +
       "Khi giải thích từ vựng hoặc câu hỏi: nêu rõ từ loại (danh/động/tính/trạng), cụm từ hay đi kèm (collocations), mẹo nhận biết nhanh trong phòng thi Part 5–7 và 1–2 ví dụ ngắn có dịch nghĩa. " +
-      `Thông tin người học hiện tại: đã lưu ${S.words.length} từ, đang có ${due} thẻ chờ ôn, ${WS.openMistakes()} câu trong Sổ câu sai.`;
+      `Thông tin người học hiện tại: phong cách học '${personaName}', đã lưu ${S.words.length} từ, đang có ${due} thẻ chờ ôn, ${WS.openMistakes()} câu trong Sổ câu sai.`;
 
     const contents = history.slice(-6).map((h) => ({
       role: h.role,
@@ -85,28 +182,53 @@
     for (const model of MODELS) {
       try {
         const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(key)}`,
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               system_instruction: { parts: [{ text: sysPrompt }] },
               contents,
-              generationConfig: { temperature: 0.45, maxOutputTokens: 900 }
+              generationConfig: { temperature: 0.45, maxOutputTokens: 1000 }
             })
           }
         );
         if (res.status === 400 || res.status === 403) {
           const errData = await res.json().catch(() => ({}));
           const msg = (errData.error && errData.error.message) || "";
-          if (/API key not valid|API_KEY_INVALID/i.test(msg)) {
-            throw new Error("INVALID_KEY");
+          if (/API key not valid|API_KEY_INVALID/i.test(msg)) throw new Error("INVALID_KEY");
+        }
+        if (!res.ok || !res.body) { lastErr = new Error("HTTP " + res.status); continue; }
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder("utf-8");
+        let buffer = "", fullText = "";
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() || "";
+          for (const ln of lines) {
+            const trimmed = ln.trim();
+            if (!trimmed.startsWith("data:")) continue;
+            const jsonStr = trimmed.slice(5).trim();
+            if (!jsonStr || jsonStr === "[DONE]") continue;
+            try {
+              const obj = JSON.parse(jsonStr);
+              const parts = (((obj.candidates || [])[0] || {}).content || {}).parts;
+              if (Array.isArray(parts)) {
+                const delta = parts.map((p) => p.text || "").join("");
+                if (delta) {
+                  fullText += delta;
+                  if (onChunk) onChunk(fullText);
+                }
+              }
+            } catch (e) { /* bỏ qua dòng lẻ */ }
           }
         }
-        if (!res.ok) { lastErr = new Error("HTTP " + res.status); continue; }
-        const data = await res.json();
-        const text = (((data.candidates || [])[0] || {}).content || {}).parts;
-        const reply = Array.isArray(text) ? text.map((p) => p.text || "").join("").trim() : "";
+        const reply = fullText.trim();
         if (reply) {
           history.push({ role: "user", text: promptText });
           history.push({ role: "model", text: reply });
@@ -222,7 +344,49 @@
         corpus.map((c) => `<li><i>“${WS.highlight(c.text, clean)}”</i> <span class="muted xs">(${esc(c.src)})</span></li>`).join("") +
         `</ul>`;
     }
-    return html;
+    return html + wordAgentActions(term ? term.term : clean, vi || "", context || (term && term.example) || "");
+  }
+
+  // Nút hành động trực tiếp của AI Agent (Phát âm + Nạp thẳng vào kho Ôn tập SRS)
+  function wordAgentActions(word, vi, ctx) {
+    const clean = String(word || "").trim();
+    if (!clean) return "";
+    const saved = !!WS.findWord(clean);
+    return `<div class="ai-agent-acts">
+      <button type="button" class="ai-qchip" data-agent-say="${esc(clean)}">${ICONS.speak} Nghe phát âm</button>
+      <button type="button" class="ai-qchip" data-agent-save="${esc(clean)}" data-agent-vi="${esc(vi || "")}" data-agent-ctx="${esc(ctx || "")}" ${saved ? "disabled" : ""}>
+        ${saved ? "✓ Đã có trong lịch Ôn tập" : `+ Nạp “${esc(clean)}” vào Ôn tập`}
+      </button>
+    </div>`;
+  }
+
+  // Chấm nhanh lỗi ngữ pháp TOEIC hay gặp khi người học tự đặt câu tiếng Anh
+  async function localCheckSentence(rawSent) {
+    const sent = String(rawSent || "").replace(/^(chấm câu|sửa câu|check)\s*[:\-]?\s*/i, "").trim();
+    const notes = [];
+    if (/\bdiscuss\s+about\b/i.test(sent)) notes.push("<code>discuss</code> là ngoại động từ, đi thẳng với tân ngữ → bỏ <code>about</code> (dùng <code>discuss the plan</code>).");
+    if (/\bdespite\s+of\b/i.test(sent)) notes.push("Không dùng <code>despite of</code> → sửa thành <code>despite + N/V-ing</code> hoặc <code>in spite of + N/V-ing</code>.");
+    if (/\blook(?:ing)?\s+forward\s+to\s+([a-z]+)\b/i.test(sent)) {
+      const m = sent.match(/\blook(?:ing)?\s+forward\s+to\s+([a-z]+)\b/i);
+      if (m && !/ing$/i.test(m[1]) && !/^(the|a|an|our|your|his|her|their|this|that)$/i.test(m[1])) {
+        notes.push(`Sau cấu trúc <code>look forward to</code> chữ <i>to</i> là giới từ → động từ phải chia <b>V-ing</b> (sửa <code>${esc(m[1])}</code> thành dạng <code>-ing</code>).`);
+      }
+    }
+    if (/\bwant\s+(?!to\b)[a-z]{3,}\b/i.test(sent)) notes.push("Sau <code>want</code> cần <code>to + V nguyên mẫu</code> (vd: <code>want to apply</code>).");
+    if (/\bapply\s+(?:the|a|an|this)\s+(?:position|job)\b/i.test(sent)) notes.push("Ứng tuyển vị trí nào cần giới từ <code>for</code>: <code>apply FOR the position</code>.");
+    if (/\bexplain\s+(?:me|him|her|us|them)\b/i.test(sent)) notes.push("Không nói <code>explain me</code> → phải có <code>to</code>: <code>explain TO me</code> (hoặc <code>explain the issue to me</code>).");
+    if (!/^[A-Z]/.test(sent)) notes.push("Đầu câu tiếng Anh nên viết hoa chữ cái đầu.");
+    if (!/[.!?]$/.test(sent)) notes.push("Cuối câu nên có dấu chấm <code>.</code> hoặc dấu hỏi <code>?</code>.");
+
+    const vi = await WS.translateVi(sent);
+    let html = `<h4>✦ Chấm câu tiếng Anh của bạn</h4>`;
+    html += `<p><b>Câu bạn viết:</b> <i>“${esc(sent)}”</i>` + (vi ? `<br/><span class="muted small">→ Nghĩa hiểu được: ${esc(vi)}</span>` : "") + `</p>`;
+    if (notes.length) {
+      html += `<p><b>Điểm cần sửa để chuẩn ngữ pháp TOEIC:</b></p><ul>${notes.map((n) => `<li>${n}</li>`).join("")}</ul>`;
+    } else {
+      html += `<p>✓ Không phát hiện lỗi bẫy giới từ / cấu trúc cơ bản. Nếu muốn mình <b>nâng cấp câu này lên văn phong email thương mại TOEIC 800+</b>, hãy gắn mã Gemini Key miễn phí ở góc trên nhé!</p>`;
+    }
+    return html + `<div class="ai-agent-acts"><button type="button" class="ai-qchip" data-agent-say="${esc(sent)}">${ICONS.speak} Nghe đọc cả câu</button></div>`;
   }
 
   function localAnalyzeQuestion(qObj) {
@@ -381,8 +545,9 @@
 
   function localConfusable() {
     const c = CONFUSABLES[confIdx++ % CONFUSABLES.length];
+    const fmtCode = (s) => s.replace(/`([^`]+)`/g, "<code>$1</code>");
     return `<h4>✦ Bẫy cặp từ kinh điển TOEIC: ${c.title}</h4><ul>` +
-      c.items.map((x) => `<li>${x}</li>`).join("") +
+      c.items.map((x) => `<li>${fmtCode(x)}</li>`).join("") +
       `</ul><p class="xs muted">Bấm lại nút “Bẫy từ dễ nhầm” để xem cặp bẫy tiếp theo!</p>`;
   }
 
@@ -397,50 +562,79 @@
     if (!messages.length) {
       messages.push({
         who: "bot",
-        html: `<h4>✦ Xin chào! Mình là Trợ lý AI của WordStreet</h4>
-          <p>Bạn có thể gõ bất kỳ <b>từ vựng tiếng Anh</b> nào để mình mổ xẻ họ từ &amp; cụm đi kèm, bấm các nút gợi ý nhanh bên dưới, hoặc bấm <code>✦ Giải thích sâu bằng AI</code> ngay dưới mỗi câu trắc nghiệm.</p>` +
+        welcome: true,
+        html: `<div class="ai-welcome-hero">
+            <img src="icons/ai-mascot.png" alt="Marcus AI" />
+            <div>
+              <h4 style="margin-bottom:3px">Xin chào! Mình là Marcus — Cố vấn AI tiếng Anh của bạn</h4>
+              <p class="xs muted">Hỗ trợ từ vựng tài chính, bẫy ngữ pháp TOEIC 800+, sửa câu tiếng Anh &amp; nạp thẳng từ vào lịch Ôn tập.</p>
+            </div>
+          </div>
+          <p>Bạn có thể gõ <b>từ tiếng Anh</b> bất kỳ, dán câu nhờ sửa ngữ pháp, hoặc bấm các nút chẩn đoán nhanh bên dưới nhé!</p>` +
           (hasKey
-            ? `<p class="xs muted">🟢 Đã kết nối <b>Google Gemini AI</b> — bạn có thể hỏi đáp tự do mọi câu hỏi ngữ pháp, dịch thuật hoặc nhờ chấm câu tự đặt!</p>`
-            : `<p class="xs muted">⚡ Đang chạy <b>Bộ phân tích TOEIC nội bộ</b>. Muốn chat tự do với mô hình AI lớn, bấm nút <b>Gắn Gemini Key miễn phí</b> ở góc trên nhé (lấy key 30 giây, hoàn toàn miễn phí).</p>`)
+            ? `<p class="xs muted">🟢 Đã kết nối <b>Google Gemini AI</b> — sẵn sàng hội thoại tiếng Anh, giải đáp tự do và viết lại câu chuẩn thương mại!</p>`
+            : `<p class="xs muted">⚡ Đang chạy <b>Engine TOEIC nội bộ</b>. Bấm nút <b>Kết nối Gemini</b> ở góc trên (miễn phí 100%, chỉ làm 1 lần) để mở khóa hội thoại tự do nhé.</p>`)
       });
     }
 
     drawer.innerHTML = `
-      <div class="sheet-head" style="padding:16px 20px">
-        <div class="row between" style="gap:10px">
-          <div class="row" style="gap:10px;min-width:0">
-            <span class="ai-head-logo" aria-hidden="true">${ICONS.ai}</span>
+      <div class="sheet-head" style="padding:14px 18px">
+        <div class="row between" style="gap:8px;flex-wrap:nowrap">
+          <div class="row" style="gap:10px;min-width:0;flex:1">
+            <span class="ai-head-logo" aria-hidden="true"><img src="icons/ai-avatar.png" alt="" /></span>
             <div style="min-width:0">
-              <div style="font-weight:800;font-size:16px;line-height:1.2">WordStreet AI</div>
-              <div class="xs muted">Trợ lý từ vựng &amp; ngữ pháp TOEIC</div>
+              <div style="font-weight:800;font-size:15.5px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Marcus · English AI</div>
+              <div class="xs muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Gia sư TOEIC &amp; từ vựng</div>
             </div>
           </div>
-          <div class="row" style="gap:6px">
-            <button type="button" class="ai-mode-pill ${hasKey ? "is-live" : ""}" id="ai-key-toggle" title="Cấu hình Gemini API Key miễn phí">
+          <div class="row" style="gap:6px;flex-shrink:0">
+            <button type="button" class="ai-mode-pill ${hasKey ? "is-live" : ""}" id="ai-key-toggle" title="Cài đặt kết nối Google Gemini AI">
               <span class="ai-mode-dot"></span>
-              <span>${hasKey ? "Gemini AI" : "Gắn Gemini Key"}</span>
+              <span>${hasKey ? "Gemini Live" : "Kết nối Gemini"}</span>
             </button>
             <button type="button" class="icon-btn" id="ai-close" title="Đóng">${ICONS.close}</button>
           </div>
         </div>
 
-        <div class="ai-key-box ${keyBoxOpen ? "" : "hidden"}" id="ai-key-box" style="margin-top:12px">
-          <b>Kết nối Google Gemini AI (Miễn phí 100%)</b>
-          <p class="muted xs" style="margin:4px 0 8px">
-            1. Mở <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio ↗</a> → bấm <b>Create API key</b> (miễn phí, không cần thẻ).<br/>
-            2. Dán mã <code>AIza...</code> vào ô dưới (chỉ lưu trên trình duyệt máy này, hoặc dán vào <code>data/config.js</code> để dùng chung cả 2 máy):
-          </p>
-          <div class="row" style="gap:6px">
-            <input class="input" id="ai-key-in" type="password" placeholder="Dán mã AIzaSy... vào đây" value="${esc(getApiKey())}" style="height:34px;font-size:13px" />
-            <button type="button" class="btn btn-primary btn-sm" id="ai-key-save">Lưu</button>
-            ${hasKey ? '<button type="button" class="btn btn-ghost btn-sm" id="ai-key-clear">Gỡ</button>' : ""}
+        <div class="ai-key-box ${keyBoxOpen ? "" : "hidden"}" id="ai-key-box">
+          <div class="ai-key-head">
+            <b style="font-size:13.5px">Kết nối Google Gemini AI</b>
+            <span class="tag green">Miễn phí · Chỉ làm 1 lần</span>
+          </div>
+          ${hasKey ? `
+            <div class="ai-key-connected">
+              <span>🟢 Đang kết nối mã <code>${esc(maskKey(getApiKey()))}</code></span>
+              <button type="button" class="btn btn-ghost btn-sm" id="ai-key-clear" style="height:26px;padding:0 8px;color:var(--danger)">Ngắt kết nối</button>
+            </div>
+          ` : ""}
+          <div class="ai-key-steps">
+            <div class="ai-key-step">
+              <span class="ai-step-no">1</span>
+              <span>Bấm <b>Create API key</b> bằng Gmail (0đ, không cần thẻ)</span>
+              <a class="ai-key-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Lấy mã ↗</a>
+            </div>
+            <div class="ai-key-step">
+              <span class="ai-step-no">2</span>
+              <span>Dán mã vào ô dưới — tự đồng bộ theo tài khoản qua mọi máy</span>
+            </div>
+          </div>
+          <div class="ai-key-form">
+            <div class="ai-key-inp-wrap">
+              <input class="input" id="ai-key-in" type="${showKeyText ? "text" : "password"}" placeholder="Dán mã AIzaSy... vào đây" value="${esc(getApiKey())}" autocomplete="off" spellcheck="false" />
+              <button type="button" class="pw-eye" id="ai-key-eye">${showKeyText ? "Ẩn" : "Hiện"}</button>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="ai-key-save" style="height:38px;padding:0 15px" ${testingKey ? "disabled" : ""}>${testingKey ? "Đang thử…" : hasKey ? "Cập nhật" : "Kết nối"}</button>
           </div>
         </div>
       </div>
 
       <div class="ai-chat-list" id="ai-chat-list">
-        ${messages.map((m) => `<div class="ai-msg ${m.who}"><div class="ai-bubble">${m.html}</div></div>`).join("")}
-        ${busy ? `<div class="ai-msg bot"><div class="ai-bubble">${WS.aiThinking ? WS.aiThinking("AI đang suy nghĩ & phân tích…", 2) : "Đang phân tích…"}</div></div>` : ""}
+        ${messages.map((m) => m.who === "bot"
+          ? `<div class="ai-msg bot">${m.welcome
+              ? `<div class="ai-bubble">${m.html}</div>`
+              : `<div class="ai-bot-row"><img src="icons/ai-avatar.png" alt="" class="ai-bot-av" /><div class="ai-bubble">${m.html}</div></div>`}</div>`
+          : `<div class="ai-msg user"><div class="ai-bubble">${m.html}</div></div>`).join("")}
+        ${busy ? `<div class="ai-msg bot" id="ai-live-msg"><div class="ai-bot-row"><img src="icons/ai-avatar.png" alt="" class="ai-bot-av is-talking" id="ai-live-av" /><div class="ai-bubble is-streaming" id="ai-live-bubble"><div class="ai-thought-pill" id="ai-live-thought"><span class="ai-spark">✦</span><span class="ai-shimmer-text">${esc(currentThought)}</span></div><div id="ai-live-body">${WS.aiThinking ? WS.aiThinking("Đang tổng hợp dữ liệu…", 2) : "Đang phân tích…"}</div></div></div></div>` : ""}
       </div>
 
       <div class="ai-foot">
@@ -448,36 +642,88 @@
           <button type="button" class="ai-qchip" data-drawer-act="mistakes">${ICONS.ai} Lỗi sai của tôi</button>
           <button type="button" class="ai-qchip" data-drawer-act="due">${ICONS.ai} Từ chờ ôn</button>
           <button type="button" class="ai-qchip" data-drawer-act="confuse">${ICONS.ai} Bẫy từ dễ nhầm</button>
+          <button type="button" class="ai-qchip" data-drawer-act="check">${ICONS.ai} Sửa câu tiếng Anh</button>
           ${messages.length > 1 ? '<button type="button" class="ai-qchip" id="ai-clear-chat">Xoá hội thoại</button>' : ""}
         </div>
         <form class="ai-cmd-form" id="ai-drawer-form" autocomplete="off">
-          <input class="ai-cmd-in" id="ai-drawer-in" placeholder="${hasKey ? "Hỏi bất kỳ ngữ pháp, nhờ đặt câu, phân biệt từ…" : "Nhập từ tiếng Anh (vd: reimburse) để AI phân tích…"}" ${busy ? "disabled" : ""} />
+          <input class="ai-cmd-in" id="ai-drawer-in" placeholder="${hasKey ? "Hỏi từ vựng, ngữ pháp hoặc dán câu tiếng Anh cần sửa…" : "Nhập từ hoặc cụm từ tiếng Anh (vd: reimburse, affect vs effect)…"}" ${busy ? "disabled" : ""} />
           <button class="btn btn-primary btn-sm" type="submit" ${busy ? "disabled" : ""}>Gửi</button>
         </form>
       </div>`;
 
     const list = $("#ai-chat-list");
-    if (list) list.scrollTop = list.scrollHeight;
+    if (list) {
+      list.scrollTop = list.scrollHeight;
+      list.onclick = async (ev) => {
+        const sayBtn = ev.target.closest("[data-agent-say]");
+        if (sayBtn) { WS.speak(sayBtn.dataset.agentSay); return; }
+        const svBtn = ev.target.closest("[data-agent-save]");
+        if (svBtn && !svBtn.disabled) {
+          const w = svBtn.dataset.agentSave;
+          const known = WS.findTerm(w);
+          let vi = svBtn.dataset.agentVi || (known && known.vi) || "";
+          if (!vi) vi = (await WS.translateVi(w)) || w;
+          const base = known ? WS.termToWord(known, svBtn.dataset.agentCtx || known.example, "Marcus AI") : {
+            term: w, vi, context: svBtn.dataset.agentCtx || "", source: "Marcus AI"
+          };
+          WS.addWord(base);
+          svBtn.disabled = true;
+          svBtn.textContent = "✓ Đã nạp vào lịch Ôn tập";
+          toast(`Đã lưu "${w}" vào kho Ôn tập!`);
+        }
+      };
+    }
 
     $("#ai-close").onclick = closeAI;
     $("#ai-key-toggle").onclick = () => { keyBoxOpen = !keyBoxOpen; renderDrawer(); };
+    const eyeBtn = $("#ai-key-eye");
+    if (eyeBtn) eyeBtn.onclick = () => {
+      const curVal = $("#ai-key-in") ? $("#ai-key-in").value : "";
+      showKeyText = !showKeyText;
+      renderDrawer();
+      const inp = $("#ai-key-in");
+      if (inp) { inp.value = curVal; inp.focus(); }
+    };
     const saveBtn = $("#ai-key-save");
-    if (saveBtn) saveBtn.onclick = () => {
+    if (saveBtn) saveBtn.onclick = async () => {
       const val = ($("#ai-key-in").value || "").trim();
-      if (val && !/^AIza[0-9A-Za-z_-]{20,}$/.test(val)) {
-        toast("Mã Gemini Key thường bắt đầu bằng 'AIza...' — bạn kiểm tra lại nhé.");
+      if (!val) { toast("Dán mã bắt đầu bằng 'AIza...' trước khi bấm Kết nối nhé."); return; }
+      if (!/^AIza[0-9A-Za-z_-]{20,}$/.test(val)) {
+        toast("Mã Gemini Key chưa đúng định dạng (phải bắt đầu bằng 'AIza...').");
         return;
       }
-      setApiKey(val);
-      keyBoxOpen = false;
-      toast(val ? "🟢 Đã kết nối Gemini AI!" : "Đã gỡ khóa Gemini.");
-      renderDrawer();
+      testingKey = true; renderDrawer();
+      try {
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(val)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "hi" }] }], generationConfig: { maxOutputTokens: 8 } })
+        });
+        if (r.status === 400 || r.status === 403) throw new Error("BAD_KEY");
+        setApiKey(val);
+        keyBoxOpen = false;
+        showKeyText = false;
+        toast("🟢 Đã kết nối Gemini AI thành công! Tự đồng bộ theo tài khoản của bạn.");
+      } catch (e) {
+        if (e && e.message === "BAD_KEY") {
+          toast("Mã API Key không hợp lệ hoặc đã bị vô hiệu hóa — bạn tạo mã mới nhé.");
+        } else {
+          // Lỗi mạng tạm thời thì vẫn lưu cho người dùng
+          setApiKey(val);
+          keyBoxOpen = false;
+          toast("Đã lưu mã Gemini Key.");
+        }
+      } finally {
+        testingKey = false;
+        renderDrawer();
+      }
     };
     const clearKeyBtn = $("#ai-key-clear");
     if (clearKeyBtn) clearKeyBtn.onclick = () => {
       setApiKey("");
       keyBoxOpen = false;
-      toast("Đã chuyển về Bộ phân tích nội bộ.");
+      showKeyText = false;
+      toast("Đã ngắt kết nối Gemini, chuyển về Engine nội bộ.");
       renderDrawer();
     };
     const clearChat = $("#ai-clear-chat");
@@ -512,36 +758,63 @@
     if (bd) bd.classList.add("hidden");
   }
 
-  async function pushReply(userLabel, geminiPrompt, localFallbackFn) {
+  async function pushReply(userLabel, geminiPrompt, localFallbackFn, extraHtml, thoughtText) {
     openAI();
     if (busy) return;
+    const t0 = Date.now();
     messages.push({ who: "user", html: esc(userLabel) });
     busy = true;
+    currentThought = thoughtText || (getApiKey() ? "Marcus đang kết nối Gemini & suy luận…" : "Marcus đang đọc dữ liệu học của bạn…");
     renderDrawer();
 
+    let finalHtml = "";
     try {
-      if (getApiKey()) {
-        const html = await callGemini(geminiPrompt);
+      if (getApiKey() && geminiPrompt) {
+        let firstChunk = true;
+        const html = await callGeminiStream(geminiPrompt, (partialMd) => {
+          const liveBody = $("#ai-live-body");
+          const liveThought = $("#ai-live-thought");
+          if (firstChunk) {
+            firstChunk = false;
+            if (liveThought) liveThought.innerHTML = `<span class="ai-spark">✦</span><span>Marcus đang viết trả lời…</span>`;
+          }
+          if (liveBody) {
+            liveBody.innerHTML = mdToHtml(partialMd) + '<span class="ai-stream-cursor" aria-hidden="true"></span>';
+            const listEl = $("#ai-chat-list");
+            if (listEl) listEl.scrollTop = listEl.scrollHeight;
+          }
+        });
         if (html) {
-          messages.push({ who: "bot", html });
+          finalHtml = html + (extraHtml || "");
+          messages.push({ who: "bot", html: finalHtml });
           busy = false;
           renderDrawer();
           return;
         }
       }
-      const localHtml = await localFallbackFn();
-      messages.push({ who: "bot", html: localHtml });
-    } catch (err) {
-      if (err && err.message === "INVALID_KEY") {
-        const localHtml = await localFallbackFn();
-        messages.push({
-          who: "bot",
-          html: `<p style="color:var(--danger)"><b>Mã Gemini API Key chưa hợp lệ hoặc đã hết hạn.</b> Mình tạm trả lời bằng bộ phân tích nội bộ nhé (bấm nút <i>Gemini AI</i> ở góc trên để cập nhật mã mới):</p>` + localHtml
-        });
-      } else {
-        const localHtml = await localFallbackFn();
-        messages.push({ who: "bot", html: localHtml });
+
+      // Chế độ Engine nội bộ: dừng 1 nhịp ngắn để hiện quá trình quét dữ liệu, sau đó gõ chữ streaming mượt
+      const [localHtml] = await Promise.all([localFallbackFn(), wait(560)]);
+      finalHtml = localHtml;
+      const liveThought = $("#ai-live-thought");
+      if (liveThought) liveThought.innerHTML = `<span class="ai-spark">✦</span><span>Marcus đang viết phân tích…</span>`;
+      await streamRichHtml($("#ai-live-body"), finalHtml);
+      const sec = ((Date.now() - t0) / 1000).toFixed(1);
+      if ($("#ai-live-thought")) {
+        $("#ai-live-thought").className = "ai-thought-pill done";
+        $("#ai-live-thought").innerHTML = `✓ Đã phân tích xong (${sec}s)`;
       }
+      await wait(160);
+      messages.push({ who: "bot", html: finalHtml });
+    } catch (err) {
+      const localHtml = await localFallbackFn();
+      if (err && err.message === "INVALID_KEY") {
+        finalHtml = `<p style="color:var(--danger)"><b>Mã Gemini API Key chưa hợp lệ hoặc đã hết hạn.</b> Mình tạm trả lời bằng bộ phân tích nội bộ nhé (bấm nút <i>Gemini Live</i> ở góc trên để cập nhật mã mới):</p>` + localHtml;
+      } else {
+        finalHtml = localHtml;
+      }
+      await streamRichHtml($("#ai-live-body"), finalHtml);
+      messages.push({ who: "bot", html: finalHtml });
     } finally {
       busy = false;
       renderDrawer();
@@ -552,7 +825,13 @@
   function askAI(query) {
     const q = String(query || "").trim();
     if (!q) { openAI(); return; }
+    const cleaned = q.replace(/^(nghĩa của từ|tra từ|từ|giải thích từ)\s+/i, "").replace(/[?"'“”]/g, "").trim();
+    const isShortWord = /^[A-Za-z][A-Za-z\s'-]{0,36}$/.test(cleaned) && cleaned.split(/\s+/).length <= 4;
+    const extra = isShortWord ? wordAgentActions(cleaned, "", "") : "";
     pushReply(q, q, async () => {
+      if (/^(chấm câu|sửa câu|check)\s*[:\-]/i.test(q) || (/^[A-Za-z]/.test(q) && q.split(/\s+/).length >= 6)) {
+        return localCheckSentence(q);
+      }
       // Nếu người dùng hỏi phân biệt 2 từ (vd: "affect vs effect" / "phân biệt refund và reimburse")
       const vsMatch = q.match(/(?:phân biệt\s+)?([a-zA-Z-]+)\s+(?:và|vs\.?|với)\s+([a-zA-Z-]+)/i);
       if (vsMatch && !/[àáảãạăắằẳẵặâấầẩẫậèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵđ]/i.test(vsMatch[1] + vsMatch[2])) {
@@ -560,9 +839,7 @@
         const [ha, hb] = await Promise.all([localAnalyzeWord(a), localAnalyzeWord(b)]);
         return ha + `<hr style="border:0;border-top:1px dashed var(--line-strong);margin:10px 0"/>` + hb;
       }
-      // Nếu là từ/cụm tiếng Anh ngắn (1–5 từ)
-      const cleaned = q.replace(/^(nghĩa của từ|tra từ|từ|giải thích từ)\s+/i, "").replace(/[?"'“”]/g, "").trim();
-      if (/^[A-Za-z][A-Za-z\s'-]{0,40}$/.test(cleaned) && cleaned.split(/\s+/).length <= 5) {
+      if (isShortWord) {
         return localAnalyzeWord(cleaned);
       }
       // Câu hỏi tự do bằng tiếng Việt khi chưa gắn Gemini Key
@@ -570,9 +847,9 @@
       if (/ôn|từ mới|mẹo nhớ/i.test(q)) return localDueHooks();
       if (/nhầm|bẫy/i.test(q)) return localConfusable();
       return `<h4>✦ Câu hỏi tự do cần kết nối Gemini AI</h4>
-        <p>Bộ phân tích nội bộ hiện hỗ trợ ngay lập tức việc <b>tra sâu từ/cụm từ tiếng Anh</b> (vd gõ: <code>reimbursement</code>, <code>comply with</code>, <code>affect vs effect</code>), phân tích <b>câu trắc nghiệm</b> và <b>chẩn đoán lỗi sai</b>.</p>
-        <p>Để hỏi đáp tự do bằng tiếng Việt như ChatGPT/Claude, bạn chỉ cần bấm nút <b>Gắn Gemini Key</b> ở góc trên cùng của khung này (lấy mã miễn phí 100% từ Google trong 30 giây) nhé!</p>`;
-    });
+        <p>Bộ phân tích nội bộ hiện hỗ trợ ngay lập tức việc <b>tra sâu từ/cụm từ tiếng Anh</b> (vd: <code>reimbursement</code>, <code>affect vs effect</code>), <b>chấm câu tiếng Anh</b> (vd: <code>Chấm câu: I look forward to hear from you</code>), phân tích <b>câu trắc nghiệm</b> và <b>chẩn đoán lỗi sai</b>.</p>
+        <p>Để trò chuyện tự do bằng tiếng Việt hoặc luyện hội thoại tiếng Anh qua lại như gia sư thật, bạn bấm nút <b>Gắn Gemini Key</b> ở góc trên cùng nhé (lấy mã miễn phí 100% từ Google trong 30 giây)!</p>`;
+    }, extra);
   }
 
   function explainWord(word, context) {
@@ -580,7 +857,8 @@
     const prompt = `Hãy phân tích từ/cụm từ TOEIC "${word}"` +
       (context ? ` trong câu ngữ cảnh: "${context}".` : ".") +
       " Nêu nghĩa sát ngữ cảnh, họ từ (word family), cụm từ đi kèm (collocations), mẹo nhớ nhanh và 1 ví dụ TOEIC ngắn.";
-    pushReply(label, prompt, () => localAnalyzeWord(word, context));
+    const t = WS.findTerm(word);
+    pushReply(label, prompt, () => localAnalyzeWord(word, context), wordAgentActions(word, t ? t.vi : "", context), `Đang tra kho 1.500+ từ TOEIC & họ từ “${word}”…`);
   }
 
   function explainQuestion(qObj) {
@@ -590,7 +868,7 @@
       : "";
     const prompt = `Giải thích chi tiết câu TOEIC Part 5/7 sau:\n${full}\nĐáp án đúng là ${"ABCD"[qObj.answer]} (${qObj.options[qObj.answer]}).${chosenNote} Hãy chỉ ra dấu hiệu nhận biết nhanh trong 5 giây, vì sao đáp án đúng và vì sao các phương án bẫy còn lại sai.`;
     const shortQ = qObj.q.length > 62 ? qObj.q.slice(0, 60) + "…" : qObj.q;
-    pushReply(`Giải thích câu: “${shortQ}”`, prompt, async () => localAnalyzeQuestion(qObj));
+    pushReply(`Giải thích câu: “${shortQ}”`, prompt, async () => localAnalyzeQuestion(qObj), "", "Đang phân tích vị trí chỗ trống & 4 phương án…");
   }
 
   function runAIAction(act) {
@@ -598,21 +876,68 @@
       const S = WS.S;
       const sample = Object.keys(S.mistakes || {}).filter((k) => !S.mistakes[k].fixed).slice(0, 6).join("; ");
       const prompt = `Hãy phân tích các lỗi sai TOEIC gần đây của tôi và đưa ra 3 lời khuyên thực chiến để khắc phục nhanh. Các câu tôi đang làm sai: ${sample || "chưa có nhiều câu sai, hãy gợi ý chiến thuật tránh bẫy Part 5 phổ biến nhất"}.`;
-      pushReply("Phân tích lỗi sai của tôi", prompt, async () => localAnalyzeMistakes());
+      pushReply("Phân tích lỗi sai của tôi", prompt, async () => localAnalyzeMistakes(), "", `Đang quét ${WS.openMistakes()} câu sai & thống kê tỷ lệ đúng…`);
     } else if (act === "due") {
       const dueList = WS.dueWords().slice(0, 5).map((w) => `${w.term} (${w.vi})`).join(", ");
       const fallbackList = WS.S.words.slice(0, 5).map((w) => `${w.term} (${w.vi})`).join(", ");
       const target = dueList || fallbackList;
       if (!target) {
-        pushReply("Mẹo nhớ nhanh từ đang chờ ôn", "", async () => localDueHooks());
+        pushReply("Mẹo nhớ nhanh từ đang chờ ôn", "", async () => localDueHooks(), "", "Đang kiểm tra kho thẻ SRS…");
         return;
       }
       const prompt = `Hãy tạo mẹo ghi nhớ nhanh (memory hooks), cụm collocations tủ và 1 đoạn văn ngắn khoảng 3 câu kết nối các từ TOEIC sau để tôi nhớ siêu nhanh trước khi ôn thẻ: ${target}.`;
-      pushReply("Mẹo nhớ nhanh từ đang chờ ôn", prompt, async () => localDueHooks());
+      pushReply("Mẹo nhớ nhanh từ đang chờ ôn", prompt, async () => localDueHooks(), "", "Đang lọc các thẻ khó nhớ nhất trong kho SRS…");
     } else if (act === "confuse") {
       const prompt = "Hãy chia sẻ 2 cặp từ hoặc cấu trúc ngữ pháp cực dễ nhầm trong TOEIC Part 5 (mức 700–850+), kèm công thức nhìn 3 giây là chọn đúng và câu ví dụ ngắn.";
-      pushReply("Bẫy từ dễ nhầm Part 5", prompt, async () => localConfusable());
+      pushReply("Bẫy từ dễ nhầm Part 5", prompt, async () => localConfusable(), "", "Đang tổng hợp cặp từ bẫy tần suất cao…");
+    } else if (act === "check") {
+      openAI();
+      const inp = $("#ai-drawer-in");
+      if (inp) {
+        inp.value = "Chấm câu: ";
+        inp.focus();
+        inp.setSelectionRange(inp.value.length, inp.value.length);
+      }
+      toast("Gõ câu tiếng Anh bạn tự đặt rồi nhấn Enter nhé!");
     }
+  }
+
+  function explainRoadmap(info) {
+    const p = info.persona;
+    const g = info.goals;
+    const label = `Lập lịch 7 ngày theo gu “${p.name}”`;
+    const examNote = info.daysLeftExam && info.daysLeftExam > 0
+      ? `, hạn dự thi còn ${info.daysLeftExam} ngày (${info.examDate})`
+      : " (học tự do không áp lực hạn thi)";
+    const prompt =
+      `Hãy thiết kế lịch học TOEIC 7 ngày tới thật gọn, ấm áp và thực chiến cho người học có tính cách "${p.name}" (${p.mins})${examNote}. ` +
+      `Dữ liệu thật hiện tại: đã học ${info.learned}/${info.total600} từ 600 TOEIC (cột mốc ngắn hạn kế tiếp: ${info.nextMs || 100} từ), đang có ${info.wrongOpen} câu trong Sổ câu sai` +
+      (info.weakTopic ? `, chủ đề yếu nhất là ${info.weakTopic}` : "") +
+      (info.curScore ? `, điểm thi thử gần nhất ${info.curScore}đ (đích mục tiêu ${info.nextGoalScore}+)` : ` (đích mục tiêu ${info.nextGoalScore}+)`) +
+      `. Chỉ tiêu ngày: ${g.newWords} từ mới, ${g.quiz} câu đề, ${g.listen} câu nghe.`;
+
+    pushReply(label, prompt, async () => {
+      const focusTip = info.weakTopic
+        ? `Dành riêng Thứ 4 & Thứ 7 để gỡ sạch lỗi ở chủ đề <b>${esc(info.weakTopic)}</b> và ${info.wrongOpen} câu đang treo trong Sổ câu sai.`
+        : info.wrongOpen
+        ? `Mỗi ngày trích 5 phút đầu buổi gỡ 4–5 câu trong <b>${info.wrongOpen} câu sai</b> đang chờ — hết tuần là sạch sổ!`
+        : `Giữ đà làm mới ${g.quiz} câu Part 5/ngày để phát hiện sớm các bẫy từ loại.`;
+      const msTarget = info.nextMs || 100;
+      const deadlineLine = info.daysLeftExam && info.daysLeftExam > 0
+        ? `<p><b>Canh tiến độ ngày thi (${esc(info.examDate)} · còn ${info.daysLeftExam} ngày):</b> Đích TOEIC <b>${info.nextGoalScore}+</b> đang được canh khớp với khối lượng mỗi ngày bên dưới.</p>`
+        : "";
+
+      return `<h4>✦ Lịch 7 ngày thiết kế riêng cho ${esc(p.name)}</h4>
+        ${deadlineLine}
+        <p><b>Nhịp sinh học của gu này (${esc(p.mins)}):</b> Chia đều khối lượng vừa khít tâm lý để duy trì chuỗi ngày học bền bỉ:</p>
+        <ul>
+          <li><b>Thứ 2 → Thứ 6 (Săn cột mốc ${msTarget} từ):</b> Mở web ôn hết thẻ SRS đến hạn trước → nạp <code>${g.newWords} từ mới</code> → làm nhanh <code>${g.listen} câu Nghe</code> + <code>${g.quiz} câu Part 5</code>. Hết tuần bạn bỏ túi thêm <b>+${g.newWords * 5} từ</b>, tiến sát mốc ${msTarget} từ!</li>
+          <li><b>Trọng tâm gỡ điểm tuần này:</b> ${focusTip}</li>
+          <li><b>Thứ 7 (Đọc & Ngấm ngữ cảnh):</b> Tạm nghỉ nhồi từ mới, đọc thư thả ${g.articles} bài song ngữ và bấm tra các cụm Collocations hay.</li>
+          <li><b>Chủ Nhật (Tổng kết nhẹ):</b> Ôn sạch thẻ SRS tồn đọng${info.curScore ? ` để rút ngắn khoảng cách từ <b>${info.curScore}đ → ${info.nextGoalScore}+</b>` : " hoặc làm 1 bài Thi thử 25 phút để lấy điểm mốc đầu tiên"}.</li>
+        </ul>
+        <p class="xs muted">💡 Lịch này đã tự đồng bộ thẳng vào mục <b>Kế hoạch hôm nay</b> của riêng tài khoản bạn.</p>`;
+    }, "", `Đang cá nhân hóa lịch 7 ngày theo gu ${p.short}…`);
   }
 
   // Nối sự kiện nút "Hỏi AI" trên thanh trên cùng + phím Escape
@@ -633,4 +958,5 @@
   WS.explainWord = explainWord;
   WS.explainQuestion = explainQuestion;
   WS.runAIAction = runAIAction;
+  WS.explainRoadmap = explainRoadmap;
 })();
